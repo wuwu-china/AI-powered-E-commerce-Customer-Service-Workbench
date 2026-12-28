@@ -106,6 +106,32 @@ function orderLines(ids,discount=0){
     return {pid:id,sku:v.sku,price:p.price,discount:share,paid:p.price-share,refunded:0}
   })
 }
+const baselineReplies={
+  2:{reply:'按您净胸围88cm，M码成衣胸围98cm，松量约10cm，属于合身偏舒适。想更宽松可考虑L码，但建议先量一下常穿T恤的平铺胸围对照。您希望松量大概多少？确认后我帮您看库存。',intent:'尺码推荐',missing:'期望松量（样例默认10cm，待确认）；顾客常穿上衣平铺尺寸（可选参考）',next:'向顾客确认期望松量，并建议对照常穿上衣平铺胸围；说明M码成衣胸围98cm可先比较，引导下单前确认规格',evidence:'KB-102',model:'deepseek-flash',latency:1147,tokens:924,retries:0},
+  3:{reply:'亲，标准款内袋是34×25×3cm，对比您带壳的32×23×2cm，三边都留有余量，一般能放；不过开口和边角建议再确认下。想更宽松也可以看加大款（38×28×5cm），需要的话我帮您看库存～',intent:'电脑适配咨询（售前）',missing:'已核实：带壳尺寸32×23×2cm；标准款内袋34×25×3cm，三边有余量；开口与边角余量待确认',next:'告知标准款内袋尺寸与对比结论，提醒确认开口和边角余量，并引导下单；如需更大空间可介绍加大款',evidence:'KB-103',model:'deepseek-flash',latency:1056,tokens:1021,retries:0},
+  4:{reply:'通勤的话，浅驼西装可以配垂感高腰阔腿裤，¥229.00。颜色有曜石黑、雾灰，尺码S到XL都有货。您平时喜欢深色还是浅色？我帮您核对尺码，再引导下单～',intent:'通勤搭配咨询（售前，下装预算咨询）',missing:'顾客净围度与松量偏好未提供（如需尺码建议）；下装颜色/尺码偏好未确认',next:'推荐垂感高腰阔腿裤（¥229.00），说明可选颜色曜石黑/雾灰及尺码，询问顾客偏好的颜色与尺码，并引导下单；如需西装尺码建议，先追问净胸围与松量偏好',evidence:'KB-104',model:'deepseek-flash',latency:1931,tokens:2111,retries:1},
+  5:{reply:'黑色M码目前确实没货，补货时间还没确定。方便的话我帮您登记到货提醒，到货后通知您，可以吗？',intent:'缺货订阅（到货提醒登记）',missing:'顾客是否同意登记到货提醒；补货日期未确认',next:'征得顾客同意后为其登记黑色/M码到货提醒，并说明补货时间未定、到货后通知',evidence:'KB-105',model:'deepseek-flash',latency:779,tokens:804,retries:0}
+}
+const logisticsBaseline={reply:'亲，抱歉让您久等。您的订单 SW260610368 目前运输中，06-14 12:20 到达华东转运中心等待转运；物流协查 SH-312 处于「待核实」阶段，物流组正在向承运商核对最新回执，有进展会在这里同步给您。',intent:'物流查询',missing:'订单运输中 · 06-14 12:20 华东转运中心等待转运；物流协查 SH-312 待核实',next:'由物流组向承运商核对最新回执并同步客户',evidence:'KB-118',model:'规则模板',latency:0,tokens:0,retries:0}
+const aiFirstReplies={
+  c1:{intent:'换货换码',to:'人工专员',reason:'换货需核对库存与吊牌',evidence:'KB-101',text:'可以帮您申请换码。您想换的曜石黑 L 码目前有货，但需要提交后按库存预留；请确认商品仅试穿、未洗涤并保留吊牌，我已将诉求转交人工专员核对库存后跟进。'},
+  c6:{intent:'改色',to:'王敏',reason:'改色需核实仓库出库状态与同码库存',evidence:'KB-106',text:'收到您的改色诉求。当前订单仍待出库，需要核实仓库是否尚未出库及同码米白库存；我已转交人工专员王敏核对仓库回执后跟进，结果会在这里同步。'},
+  c7:{intent:'价保',to:'王敏',reason:'价保需主管审核',evidence:'KB-107',text:'收到您的价保诉求。本单可申请价差 ¥50.00，价保工单 SH-301 当前处于「待审核」阶段，需主管审核后按回执处理；我已转交人工专员王敏继续跟进。'},
+  c8:{intent:'退货退款',to:'王敏',reason:'质量退货需补证与专员判责',evidence:'KB-108',text:'很抱歉给您带来不便。您的退货退款申请 SH-302 目前处于「待补证」阶段，需要补充洗标、洗护方式和问题部位近照，专员核实责任后会继续跟进；我已转交人工专员王敏协助补证。'},
+  c9:{intent:'补发配件',to:'王敏',reason:'配件补发需审核凭证',evidence:'KB-109',text:'收到，您的配件补发诉求已记录。需要核实款号、损坏位置与接口照片，当前工单 SH-303 处于「待审核」阶段，审核后按配件库存匹配；我已转交人工专员王敏跟进。'},
+  c10:{intent:'退货退款',to:'王敏',reason:'色差退货需核对照片与验收凭证',evidence:'KB-110',text:'很抱歉给您带来色差困扰。您的退货退款工单 SH-304 当前处于「待取件」阶段，自然光照片与色号凭证已核对；请按预约取件并留存退回运单，仓库签收验收后按回执处理。我已转交人工专员王敏跟进。'},
+  c11:{intent:'退货退款',to:'王敏',reason:'多件部分退款需核对优惠分摊与主管审核',evidence:'KB-111',text:'已按整单优惠分摊核对：百褶裙实付 ¥147.29，只退该行实付余额 ¥147.29。退货退款工单 SH-305 当前处于「待审核」阶段，需主管审核后按原支付渠道处理，我已转交人工专员王敏跟进。'},
+  c12:{intent:'退货退款',to:'主管李静',reason:'二次售后需主管复核',evidence:'KB-112',text:'理解您连续两次换码仍未合适。您的退货退款工单 SH-306 当前处于「待审核」阶段，申请金额 ¥259.00，需主管结合前两次换码记录复核后按回执处理；我已转交主管李静跟进。'},
+  c13:{intent:'寄修进度查询',to:'王敏',reason:'寄修验收与维修需人工跟进',evidence:'KB-113',text:'您的寄修工单 SH-307 目前处于「待验收」阶段，仓库签收后会按受损照片与维修范围验收；我已转交人工专员王敏跟进，验收与维修进度会在这里同步。'},
+  c14:{intent:'错发补正',to:'王敏',reason:'错发补正需核对原订单并跟进出库',evidence:'KB-114',text:'很抱歉给您发错颜色。已核对原订单为蓝白条纹，错发补正工单 SH-308 当前处于「待出库」阶段，需按原订规格补正出库；退件请保留包装面单与吊牌，我已转交人工专员王敏跟进。'},
+  c15:{intent:'退货退款',to:'王敏',reason:'验收异常需主管复核',evidence:'KB-115',text:'很抱歉给您带来困扰。您的退货退款工单 SH-309 在验收时发现「吊牌与原记录不一致」，目前处于「验收异常」阶段并已隔离复核；我已转交人工专员王敏并提请主管复核，复核期间暂不进入退款。'},
+  c16:{intent:'退货退款',to:'王敏',reason:'退回在途需跟进签收与验收',evidence:'KB-116',text:'抱歉让您遇到开线问题。您的退货退款工单 SH-310 目前处于「退回在途」阶段，退回运单号为 RT310；仓库签收后会验收并核实开线责任，我已转交人工专员王敏跟进，有签收或验收节点会在这里同步。'},
+  c17:{intent:'补发配件',to:'王敏',reason:'补发待签收需确认签收与配件完整',evidence:'KB-117',text:'抱歉让您久等。您的配件补发工单 SH-311 目前处于「待签收」阶段，发货运单号 SF90016；请留意签收并检查长肩带，如有问题可在这里反馈，我已转交人工专员王敏跟进。'},
+  c19:{intent:'换货换码',to:'王敏',reason:'换货待取件需跟进退回与验收',evidence:'KB-101',text:'可以帮您申请换码。您的换货工单 SH-313 目前处于「待取件」阶段，目标规格曜石黑 L 码已预留；请按预约取件并保留吊牌，仓库验收后按流程换发。我已转交人工专员王敏跟进。'},
+  c20:{intent:'补发配件',to:'王敏',reason:'补发待出库需登记发货运单',evidence:'KB-109',text:'收到，您的配件补发工单 SH-314 目前处于「待出库」阶段，仓库尚未生成发货运单；配件出库后会在工单中登记运单号并同步给您，我已转交人工专员王敏跟进。'},
+  c21:{intent:'退货退款',to:'王敏',reason:'质量争议需核实洗标与照片',evidence:'KB-108',text:'抱歉让您遇到起球问题。您的退货退款工单 SH-315 处于「待审核」阶段，洗标与问题照片已收；质量责任需专员核实后审核处理，我已转交人工专员王敏跟进，结果以工单回执为准。'},
+  c22:{intent:'退货退款',to:'王敏',reason:'退款待登记需按支付流水处理',evidence:'KB-103',text:'抱歉商品未能满足使用需求。您的退货退款工单 SH-316 处于「待退款」阶段，申请金额 ¥299.00，验收已完成，待按支付流水登记退款；到账时间以支付渠道为准，我已转交人工专员王敏跟进。'}
+}
 function makeSeed(){
   const cs=scenarios.map(([name,pid,k,intent,msg,plan,stage],i)=>{
     const id='c'+(i+1),pre=i>=1&&i<=4,done=stage==='已完成',risk=[8,9,12,13,15,16].includes(k)
@@ -120,16 +146,28 @@ function makeSeed(){
       return {d:'05-'+(22-j*9),no:'SW2605'+(12010+i*2+j),pid:h.id,sku:h.variants[0].sku,paid:h.price}
     })
     const min=916-i*7,time=Math.floor(min/60)+':'+String(min%60).padStart(2,'0')
-    const timeline=[{type:'customer',text:msg,time}]
-    if(!i)timeline.unshift({type:'customer',time:'15:14',text:'你好，昨天试了这条阔腿裤，想换个码。'},{type:'ai',time:'15:15',text:'我查到了曜石黑 M 码的订单。您想换哪个尺码？吊牌还在吗？'})
+    const timeline=[{type:'customer',text:done?`${msg} · 评价 5 星`:msg,time}]
+    if(!i)timeline.unshift({type:'customer',time:'15:14',text:'你好，昨天试了这条阔腿裤，想换个码。'},{type:'ai',time:'15:15',text:'我查到了曜石黑 M 码的订单。您想换哪个尺码？吊牌还在吗？',source:'AI 首轮问询 · 规则模板 · KB-101'})
     if(done)timeline.unshift({type:'agent',time:'11:30',text:k===1?'换货已送达，请确认是否合身。':'退款处理完成，请核对原支付账户。'})
-    const owner=pre||!i?'':k===12?'李静':'王敏'
+    const base=pre?baselineReplies[k]:k===18?logisticsBaseline:null,baseSource=base?`AI 自动回复 · 基线样例 · ${base.evidence}`:''
+    const first=!done&&!pre&&!base?aiFirstReplies[id]:null
+    if(base){
+      timeline.push({type:'ai',time:'15:18',text:base.reply,source:baseSource})
+      timeline.push({type:'system',time:'15:18',text:`AI 自动接待 · 基线样例 · ${pre?'低风险售前咨询':'只读物流查询'} · 规则预检通过，已直接回复顾客`})
+    }else if(first){
+      timeline.push({type:'ai',time,text:first.text,source:`AI 首轮接待 · 规则模板 · ${first.evidence}`})
+      timeline.push({type:'system',time,text:`AI 首轮接待 · 已识别为「${first.intent}」 · 已首响并转交${first.to} · ${first.reason}`})
+    }
+    if(done)timeline.push({type:'system',time,text:'客户确认解决 · 评分 5 星 · 自动结案'})
+    const owner=pre||!i||base?'':k===12?'李静':'王敏'
     return {id,name,pid,k,pre,plan,stage,channel:['天猫','京东','抖音'][i%3],member:['金卡会员','银卡会员','普通会员'][i%3],avatar:i%22,owner,order,records,
-      status:done?'已关闭':pre?'AI 接待':owner?'人工接待':'待接待',negative:risk&&!done,confirmed:done,rating:done?5:null,outcome:done?'客户确认解决':'',
-      prev:msg,draft:'',timeline,unread:i<3?1:0,notes:k===12?['前两次更换均反馈偏紧，已转主管李静跟进。']:[],
-      suggestion:{intent,kb:kbNo(k),confidence:[8,15].includes(k)?.48:.92,gap:policies[k-1][1]},activity:i===1?[88,10]:i===2?[32,23,2]:null}
+      status:done?'已关闭':base?'AI 接待':owner?'人工接待':'待接待',negative:risk&&!done,confirmed:done,rating:done?5:null,outcome:done?'客户确认解决':'',
+      prev:base?base.reply:msg,draft:'',timeline,unread:base?0:i<3?1:0,aiFirst:!done,notes:k===12?['前两次更换均反馈偏紧，已转主管李静跟进。']:[],
+      suggestion:{intent,kb:kbNo(k),confidence:[8,15].includes(k)?.48:.92,gap:policies[k-1][1]},activity:i===1?[88,10]:i===2?[32,23,2]:null,
+      ...(first?{aiFirstHandoff:{to:first.to,reason:first.reason,intent:first.intent}}:{}),
+      ...(base?{lastAuto:{baseline:true,reply:base.reply,intent:base.intent,missing:base.missing,evidence:base.evidence,next:base.next,handoff:'无需接管',model:base.model,latency:base.latency,usage:{total_tokens:base.tokens},retries:base.retries,source:baseSource}}:{})}
   })
   const samples=cs.slice(0,15).map((c,i)=>({id:i+1,cid:c.id,kb:c.suggestion.kb,source:c.suggestion.kb+' v1',status:'待分析',snapshot:c.prev,intent:c.suggestion.intent,confidence:c.suggestion.confidence,time:'06-16',note:'历史拦截样本，未发送。请核对「'+policies[c.k-1][0]+'」。',kind:['政策冲突','商品数据错误','措辞不当'][i%3],original:['不用寄回，马上换发。','这个身高一定穿 S。','所有 14 寸电脑都能放下。','推荐超预算的整套。','明天肯定补货。','已改色，无需查仓库。','直接原价退差。','一定是洗涤不当。','无需核实接口。','色差一律拒退。','按吊牌价全退。','只能再换一次。','未验收就能换新。','运费全部自理。','仓库拒收无法复核。'][i]}))
-  return {cs,products,docs,samples,ts:[],role:'客服坐席',online:true,time:0,seq:301,log:[],fail:false,autoMode:true,autoReply:true}
+  return {cs,products,docs,samples,ts:[],role:'客服坐席',online:true,time:0,seq:301,log:[],fail:false,autoMode:true,autoReply:true,aiLive:false,aiStats:{auto:0,blocked:0,retries:0,latency:0,tokens:0}}
 }
 const SEED=makeSeed()

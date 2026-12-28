@@ -111,6 +111,7 @@ function llmFacts(c) {
   else {
     const lines = c.order.lines.map(l => `${product(l.pid).name} ${variant(l.sku).label} 原价${money(l.price)} 优惠${money(l.discount)} 实付${money(l.paid)} 已退${money(l.refunded)} 可退${money(balance(c, l.pid))}`).join('；')
     out.push(`订单：${c.order.no}｜状态 ${c.order.status}${c.order.tracking ? '｜运单 ' + c.order.tracking : ''}｜${lines}`)
+    out.push(`订单轨迹：${c.order.nodes.map(n => `${n.t} ${n.x}`).join('；') || '暂无物流轨迹'}`)
     out.push(`本件可退余额：${money(balance(c))}；本单价保可补差：${money(priceDrop(c))}`)
   }
   const ts = related(c)
@@ -147,6 +148,14 @@ function llmFor(c) {
   if (!llmAvailable() || !c || !c.llm || !c.llm.reply) return null
   return c.llm.sig === llmSig(c) ? c.llm : null
 }
+function sealBaseline(target){
+  if(!target||!target.cs)return target
+  if(target===db){for(const c of target.cs)if(c.lastAuto&&c.lastAuto.baseline&&c.lastAuto.sig==null)c.lastAuto.sig=llmSig(c);return target}
+  const prev=db;db=target
+  try{for(const c of target.cs)if(c.lastAuto&&c.lastAuto.baseline&&c.lastAuto.sig==null)c.lastAuto.sig=llmSig(c)}finally{db=prev}
+  return target
+}
+if(typeof db!=='undefined')sealBaseline(db)
 function llmWaiting(c) { return llmAvailable() && !!c && !!c.llmPending && c.llmPending === llmSig(c) }
 async function llmSuggest(c, sig) {
   const ctx = llmContext(c)
@@ -173,42 +182,74 @@ async function llmSuggest(c, sig) {
   }
   return { sig, blocked: true, reason: issue || '未通过发送前规则校验', retries, model, latency, at: Date.now() }
 }
-function queueLLM() {
-  if (!llmAvailable()) return
-  if (typeof ui === 'undefined' || ui.page !== 'desk' || typeof conv !== 'function') return
-  const c = conv(ui.cid)
-  if (!c || typeof pm === 'function' && pm() || (typeof closed === 'function' && closed(c)) || c.transfer) return
-  if (c.confirmed || c.followup) return
-  const last = c.timeline.filter(m => m.type !== 'system').at(-1)
-  if (!last || last.type !== 'customer') return
-  const sig = llmSig(c)
-  if (c.llm && c.llm.sig === sig) return
-  if (c.llmPending === sig) return
-  c.llmPending = sig
-  if (typeof render === 'function') render()
-  llmSuggest(c, sig).then(res => {
-    if (c.llmPending !== sig) return
+const LLM_PARALLEL=2
+let llmScheduling=false
+function llmCurrentEligible(c){
+  if(!c||typeof pm==='function'&&pm()||typeof closed==='function'&&closed(c)||c.transfer||c.confirmed||c.followup)return false
+  const last=c.timeline.filter(m=>m.type!=='system').at(-1)
+  return !!last&&last.type==='customer'
+}
+const llmCanQueue=(c,sig)=>!(c.llm&&c.llm.sig===sig)&&c.llmPending!==sig
+function llmAfterChange(){
+  if(typeof save==='function')save()
+  if(typeof render==='function'&&typeof document!=='undefined'&&document.querySelector&&document.querySelector('#app'))render()
+}
+function llmRunTask(c,sig,auto){
+  llmSuggest(c,sig).then(res=>{
+    if(c.llmPending!==sig)return
     delete c.llmPending
-    if (res && !res.blocked && typeof canAutoReply === 'function' && canAutoReply(c, res)) {
-      autoSendReply(c, res)
-      if (typeof save === 'function') save()
-      if (typeof ui !== 'undefined' && ui.cid === c.id && ui.page === 'desk' && typeof render === 'function') render()
-      if (typeof toast === 'function' && typeof document !== 'undefined' && document.querySelector && document.querySelector('#toast')) toast('AI 已自动接待并回复 ' + c.name)
+    const isCurrent=typeof ui!=='undefined'&&ui.page==='desk'&&ui.cid===c.id
+    if(res&&!res.blocked&&typeof canAutoReply==='function'&&canAutoReply(c,res)){
+      autoSendReply(c,res)
+      llmAfterChange()
+      if(isCurrent&&typeof toast==='function'&&typeof document!=='undefined'&&document.querySelector&&document.querySelector('#toast'))toast('AI 已自动接待并回复 '+c.name)
       return
     }
-    c.llm = res?.blocked
-      ? { sig, error: res.reason || '未通过发送前规则校验', blocked: true, retries: res.retries || 0, model: res.model || '', latency: res.latency || 0, at: Date.now() }
+    if(res&&typeof aiStats==='function'){const st=aiStats();if(res.retries)st.retries+=res.retries;if(res.blocked)st.blocked++}
+    const fallback=auto&&typeof aiAutoFallback==='function'?aiAutoFallback(c,res):null
+    if(fallback){
+      if(typeof log==='function')log(`${c.name} · AI 自动接待未放行（${res?.blocked?'预检拦截':res?.handoff||'需人工确认'}），已首响并自动转交${fallback.to}`)
+      llmAfterChange()
+      if(isCurrent&&typeof toast==='function'&&typeof document!=='undefined'&&document.querySelector&&document.querySelector('#toast'))toast(`AI 已首响并转交${fallback.to}`)
+      return
+    }
+    if(auto&&typeof log==='function')log(`${c.name} · AI 自动接待未放行（${res?.blocked?'预检拦截':res?.handoff||'需人工确认'}），转人工确认`)
+    c.llm=res?.blocked
+      ? {sig,error:res.reason||'未通过发送前规则校验',blocked:true,retries:res.retries||0,model:res.model||'',latency:res.latency||0,at:Date.now()}
       : res
-    if (c.status === 'AI 接待') c.status = '待接待'
-    if (typeof save === 'function') save()
-    if (typeof ui !== 'undefined' && ui.cid === c.id && ui.page === 'desk' && typeof render === 'function') render()
-  }).catch(err => {
-    if (c.llmPending !== sig) return
-    delete c.llmPending; c.llm = { sig, error: String(err?.message || err) }
-    if (c.status === 'AI 接待') c.status = '待接待'
-    if (typeof save === 'function') save()
-    if (typeof ui !== 'undefined' && ui.cid === c.id && ui.page === 'desk' && typeof render === 'function') render()
+    if(c.status==='AI 接待')c.status='待接待'
+    if(auto&&!c.owner&&!closed(c))c.unread=1
+    llmAfterChange()
+  }).catch(err=>{
+    if(c.llmPending!==sig)return
+    delete c.llmPending
+    const fallback=auto&&typeof aiAutoFallback==='function'?aiAutoFallback(c,{blocked:true,reason:String(err?.message||err)}):null
+    if(fallback){if(typeof log==='function')log(`${c.name} · DeepSeek 接口异常，已由 AI 首响兜底并自动转交${fallback.to}`);llmAfterChange();return}
+    c.llm={sig,error:String(err?.message||err)}
+    if(c.status==='AI 接待')c.status='待接待'
+    if(auto&&!c.owner&&!closed(c))c.unread=1
+    llmAfterChange()
   })
+}
+function queueLLM(cid,opts={}){
+  if(!llmAvailable()||typeof db==='undefined'||llmScheduling)return
+  let started=false
+  llmScheduling=true
+  try{
+    const target=cid&&typeof conv==='function'?conv(cid):(typeof ui!=='undefined'&&ui.page==='desk'&&typeof conv==='function'?conv(ui.cid):null)
+    if(!target)return
+    if(!cid&&!db.aiLive)return
+    if(db.cs.filter(c=>c.llmPending).length>=LLM_PARALLEL)return
+    const auto=typeof autoProcessable==='function'&&autoProcessable(target)
+    if(!auto&&!opts.force&&!llmCurrentEligible(target))return
+    const sig=llmSig(target)
+    if(!llmCanQueue(target,sig))return
+    target.llmPending=sig
+    if(auto)target.unread=0
+    started=true
+    llmRunTask(target,sig,auto)
+  }finally{llmScheduling=false}
+  if(started)llmAfterChange()
 }
 const LLM_PLAN_BY_INTENT = { '退货退款': '退货退款', '改色': '改色', '换货换码': '换货', '换货': '换货', '价保': '价保', '补发配件': '补发配件', '寄修': '寄修' }
 function currentPlanKey(c) {

@@ -80,7 +80,7 @@ curl -fsS -o /dev/null -w "%{http_code} %{size_download}\n" http://127.0.0.1:810
 curl -sS -o /dev/null -w "%{http_code}\n" -X POST http://127.0.0.1:8106/api/chat -H "Origin: https://evil.example" -H "Content-Type: application/json" -d '{}'
 ```
 
-预期：健康检查返回 `{"ok":true,"configured":true,"model":"deepseek-chat"}`；首页 200 且大小约 7 MB；跨站 POST 返回 403。随后用浏览器打开 `https://p6.mitchell-wu.cloud/`，顶栏应显示「DeepSeek 在线」，在默认会话等待建议卡出现「DeepSeek 已生成」，点击「插入回复」并发送，消息来源显示 `DeepSeek … · KB-101`。
+预期：健康检查返回 `{"ok":true,"configured":true,"model":"deepseek-chat"}`；首页 200 且大小约 7 MB；跨站 POST 返回 403。随后用浏览器打开 `https://p6.mitchell-wu.cloud/`，顶栏应显示「DeepSeek 在线」；进入工作台默认显示 5 条冻结基线样例（含 4 条售前与 1 条只读物流，零模型调用），在林小满会话点击「DeepSeek 生成建议」应出现「DeepSeek 已生成」，或在简秋会话通过「模拟来信」发送新的物流问题，AI 应实时自动回复并显示来源 `AI 自动回复 · DeepSeek … · KB-118`。
 
 ## 环境变量
 

@@ -111,6 +111,8 @@ header{min-height:68px;flex:none;padding:13px var(--pad);border-bottom:1px solid
 .copilot{margin:10px var(--pad) 12px;border-radius:12px;padding:11px 15px 13px;border:1px solid #bcded3;background:#eff9f5;color:#223e38;overflow:auto;max-height:34vh;flex:none}
 .copilot b,.fold,.copilot .link{display:inline-flex;align-items:center;gap:6px;color:#106853}
 .copilot.autoSent{background:#e8f6f0;border-color:#8fc8b7}
+.copilot.autoPending{background:#f2f8f6;border-color:#b9d8cc}
+.copilot.autoPending .traceGrid>div{opacity:.88}
 .copilot .autoNote{font-size:11px;color:#3f6b60}
 .copilot .tool{color:#52786f;padding:4px}.copilot p{margin:6px 0 9px;line-height:1.7}
 .copilot .link{font-size:12px;padding-left:0}
@@ -168,6 +170,16 @@ header{min-height:68px;flex:none;padding:13px var(--pad);border-bottom:1px solid
 .backList,.closePanel{display:none}
 .workload{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;color:#4b635d;font-size:13px}
 .workload h3{color:var(--ink)}.workload b{color:var(--accent)}
+.workload .mineLine{flex-basis:100%;display:flex;align-items:center;gap:6px;padding-bottom:8px;border-bottom:1px solid #e7efec;color:#35544c}
+.aiPanel .row small{color:var(--muted)}
+.aiKpis{display:grid;gap:11px;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:12px}
+.aiKpis>div{display:flex;flex-direction:column;gap:5px;padding:12px 14px;border:1px solid #dee8e3;border-radius:10px;background:#f7fbf9}
+.aiKpis span{font-size:12px;color:#536661}
+.aiKpis strong{font-size:24px;line-height:1.15;color:var(--ink);font-variant-numeric:tabular-nums}
+.aiKpis small{font-size:11px;color:var(--muted);line-height:1.35}
+@media(max-width:900px){.aiKpis{grid-template-columns:repeat(2,minmax(0,1fr))}.aiKpis>div:first-child{grid-column:1/-1}}
+.mine[aria-pressed=true]{color:var(--accent);background:var(--selected)}
+.queue .listTop .mine{font-size:12px;gap:3px;padding-inline:5px}
 .chat .controls [data-act="end"]{border:1px solid var(--line);padding:7px 9px}
 #toast:not(:empty){word-break:break-word}
 @media(max-width:640px){.chat .controls [data-act="end"]{padding:6px 4px}.shortcuts [data-act="customerEvent"]{font-size:0!important;gap:0;padding:5px 8px}.row.shortcuts{gap:6px!important}}

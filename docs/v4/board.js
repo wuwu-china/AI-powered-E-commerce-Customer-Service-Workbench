@@ -33,6 +33,29 @@ function retailStats(){
     <h4>按原因</h4>${reasonRows.map(([r,n])=>`<div class="drill"><span class="truncate" title="${esc(r)}">${esc(r)}</span><meter min="0" max="${reasonRows[0][1]}" value="${n}"></meter><small>${n} 单</small></div>`).join('')||'<small>暂无申请记录</small>'}</div></div>`
 }
 const taskTypes=['待人工确认','审批超时','即将超时','待回访','待履约','待审核','到货提醒','待通知','待接手','履约异常','负向跟进','待补证']
+const aiReplied=c=>autoActive(c)
+function aiPanel(){
+  const active=db.cs.filter(c=>!closed(c)),total=active.length,st=aiStats()
+  const autos=active.filter(aiReplied)
+  const baselineN=autos.filter(c=>c.lastAuto?.baseline).length,liveAutos=autos.filter(c=>c.lastAuto&&!c.lastAuto.baseline)
+  const pendingConfirm=db.cs.filter(c=>displayStatus(c)==='待接待').length
+  const humanReceiving=db.cs.filter(c=>displayStatus(c)==='人工接待').length
+  const transferred=active.filter(c=>!aiReplied(c)&&needsHuman(c)).length
+  const firstCovered=active.filter(c=>c.aiFirst).length,firstRate=total?Math.round(100*firstCovered/total):100
+  const preEligible=db.cs.filter(c=>c.pre).length,preAuto=active.filter(c=>c.pre&&aiReplied(c)).length
+  const preRate=preEligible?Math.round(100*preAuto/preEligible):0
+  const traceable=autos.filter(c=>/^AI 自动回复 · (?:DeepSeek .+|基线样例) · KB-\d+/.test(String(c.lastAuto?.source||''))).length
+  const lat=liveAutos.map(c=>c.lastAuto?.latency||0).filter(Boolean),avg=lat.length?Math.round(lat.reduce((a,b)=>a+b,0)/lat.length):0
+  const others=Math.max(0,transferred-pendingConfirm-humanReceiving)
+  return `<div class="box aiPanel"><div class="row"><h3>AI 协作 · 首轮漏斗与护栏</h3><small>全部进行中会话先经 AI 接待，仅需拍板或异常转人工</small></div>
+    <div class="aiKpis">
+      <div><span>AI 首轮接待覆盖</span><strong>${firstRate}%</strong><small>进行中 ${total} 条 · AI 首轮已接待 ${firstCovered}/${total}</small></div>
+      <div><span>AI 独立接待</span><strong>${autos.length}</strong><small>基线样例 ${baselineN} · 实时生成 ${liveAutos.length}${avg?` · 实时平均 ${avg} ms`:''}</small></div>
+      <div><span>转人工处理</span><strong>${transferred}</strong><small>人工接待 ${humanReceiving} · 待人工确认 ${pendingConfirm}${others?` · 待接手/跟进 ${others}`:''}</small></div>
+      <div><span>预检拦截 / 重试</span><strong>${st.blocked} / ${st.retries}</strong><small>发送前规则护栏 · 低风险售前自理 ${preRate}%（${preAuto}/${preEligible}）</small></div>
+      <div><span>AI 回复可追溯</span><strong>${traceable}/${autos.length}</strong><small>模型 / 基线样例 + 知识编号</small></div>
+    </div></div>`
+}
 function tasks(){
   expireTickets()
   let items=[]
@@ -65,13 +88,14 @@ function board(){
   return `<div class="board scroll" id="board"><div class="wideWrap">
    <div class="row"><h1>服务看板</h1><small>实时待办 · ${clock()}</small>${btn('activity','操作记录','push','History')}</div>
    <div class="metrics">${['全部',...taskTypes.slice(0,4)].map(x=>`<button data-act="task" data-id="${x}" class="${ui.task===x?'selected':''}"><span>${x==='全部'?'当前待办':x}</span><strong class="${x==='审批超时'?'redText':''}">${x==='全部'?all.length:count(x)}</strong></button>`).join('')}</div>
+   ${aiPanel()}
    ${retailStats()}
    <div class="box"><div class="row"><h3>团队待办</h3>${badge(items.length)}<div class="grow"></div><select aria-label="待办类型" id="taskType">${['全部',...taskTypes].map(x=>`<option ${x===ui.task?'selected':''}>${x}</option>`).join('')}</select></div>
    ${items.length?'<div class="task head"><span>待办类型</span><span>客户</span><span>处理事项</span><span>响应时限</span><span>负责人</span><span>操作</span></div>':''}
    ${items.map(x=>`<div class="task">${badge(x.type,x.due<=0||x.type==='履约异常'?'red':'amber')}<b>${x.name}</b><span class="taskReason truncate" title="${esc(x.reason)}"><span>${esc(x.reason)}</span>${x.next?`<small>下一步：${esc(x.next)}</small>`:''}</span><span class="${x.due<=0?'redText':''}">${x.due===Infinity?'—':x.due===0?'刚到期':x.due<0?`超时 ${-x.due} 分`:`剩余 ${x.due} 分`}</span>
     <span class="taskOwner">${x.act==='ticket'?btn('assign',esc(x.owner),'link','UserRound',x.id):`<span>${esc(x.owner)}</span>`}${x.group?`<small>${esc(x.group)}</small>`:''}</span>
     ${btn(x.act,'处理','link','ArrowUpRight',x.id)}</div>`).join('')||empty('当前没有此类待办')}</div>
-    <div class="box workload"><h3>接待负载</h3>${['王敏','李静','售后组','仓储组'].map(name=>`<div>${name}　<b>${db.cs.filter(c=>c.owner===name&&!closed(c)).length}</b> 会话 / <b>${db.ts.filter(t=>t.owner===name&&openTicket(t)).length}</b> 工单</div>`).join('')}</div>
+    <div class="box workload"><h3>接待负载</h3><div class="mineLine">${icon('UserRound',14)} 当前身份 <b>${esc(who())}</b> · 我的待办 <b>${db.cs.filter(myWork).length}</b> 会话 · 团队需人工处理 <b>${db.cs.filter(needsHuman).length}</b> 会话</div>${['王敏','李静','售后组','仓储组'].map(name=>`<div>${name}　<b>${db.cs.filter(c=>c.owner===name&&!closed(c)).length}</b> 会话 / <b>${db.ts.filter(t=>t.owner===name&&openTicket(t)).length}</b> 工单</div>`).join('')}</div>
     <div class="box"><h3>本地演示 · 结果追踪</h3>
     ${field('客户确认 / 无回应',db.cs.filter(c=>c.outcome==='客户确认解决').length+' / '+db.cs.filter(c=>c.outcome==='客户无回应').length)}
     ${field('客户回访重开',db.cs.reduce((n,c)=>n+(c.reopened||0),0)+' 次')}

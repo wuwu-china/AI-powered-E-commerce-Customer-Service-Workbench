@@ -1,14 +1,20 @@
 'use strict'
 const $=s=>document.querySelector(s), dialog=$('#dialog'), app=$('#app')
-const key='gewai:fashion:v4.2'
+const key='gewai:fashion:v4.3'
 const roles={'客服坐席':'王敏','客服主管':'李静','AI 产品经理':'陈露'}
 const pages={desk:['工作台','MessagesSquare'],tickets:['售后工单','ClipboardList'],stock:['商品库','PackageCheck'],kb:['知识库','BookOpen'],quality:['AI 质检','ScanLine'],board:['服务看板','ChartNoAxesCombined']}
 const actions={}, register=obj=>Object.assign(actions,obj)
-function fresh(){return initialState(structuredClone(SEED))}
+function fresh(){const d=initialState(structuredClone(SEED));return db&&typeof sealBaseline==='function'?sealBaseline(d):d}
 let db
 try{db=JSON.parse(localStorage.getItem(key))}catch{}
 db??=fresh()
-const ui={page:'desk',cid:'c1',tid:'',pid:1,ps:'',dept:'全部',kid:'KB-101',sid:1,queue:'全部',oldest:false,filter:'全部',cat:'全部',qs:'',ts:'',ks:'',sample:'全部',range:'7d',task:'全部',panel:false,side:'客户资料',lookupText:''}
+function repairDB(){
+  for(const c of db.cs||[])if(c.llmPending!==undefined)delete c.llmPending
+  if(!db.aiStats)db.aiStats={auto:0,blocked:0,retries:0,latency:0,tokens:0}
+  if(db.aiLive===undefined)db.aiLive=false
+}
+repairDB()
+const ui={page:'desk',cid:'c1',tid:'',pid:1,ps:'',dept:'全部',kid:'KB-101',sid:1,queue:'全部',oldest:false,mine:false,filter:'全部',cat:'全部',qs:'',ts:'',ks:'',sample:'全部',range:'7d',task:'全部',panel:false,side:'客户资料',lookupText:''}
 const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))
 const icon=(name,size=16)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]||''}</svg>`
 const pic=(i,size=38)=>`<span class="pic" style="--size:${size}px;background-position:${i%5*25}% ${Math.floor(i/5)*25}%"></span>`
@@ -104,11 +110,11 @@ register({
     ${field('业务时间','06-16 '+clock())}<div class="row">${btn('advance','推进 5 分钟','','Timer','5')}${btn('advance','推进 30 分钟','','Timer','30')}${btn('advance','推进 2 小时','','Timer','120')}</div>
     ${ui.page==='desk'&&conv(ui.cid)?btn('customerEvent','模拟客户消息','','MessageSquare',ui.cid):''}
     ${check('auto','确定性规则自动办理：非资金工单自动审批、履约并通知；资金类只保留主管审批',db.autoMode!==false?'checked':'')}
-    ${check('autoReply','AI 自动接待低风险售前咨询：DeepSeek 回复通过事实注入与发送前预检后直接回复；售后、资金、投诉与低置信度仍转人工确认',aiAutoReply()?'checked':'')}
+    ${check('autoReply','AI 首轮接待：顾客新来信先由 AI 安抚、回答已核实问题或收集信息；低风险售前与只读物流/进度查询自动答复，需审批、异常或投诉自动转交对应团队并提醒。基线样例已冻结、不调用模型；开启后新来信才实时调用 DeepSeek 并通过事实注入与发送前预检',aiAutoReply()?'checked':'')}
     ${check('fail','下一次发送、审批、履约或保存模拟失败')}
-    <div class="row">${btn('low','切换当前会话置信度','','Gauge')}${btn('reset','重置演示','danger','RotateCcw')}</div>`,'保存设置',()=>{db.fail=$('#fail').checked;db.autoMode=$('#auto').checked;const replyOn=$('#autoReply').checked,wasOn=aiAutoReply();db.autoReply=replyOn;if(!replyOn){for(const c of db.cs)if(c.status==='AI 接待'&&!autoActive(c))c.status='待接待'}else if(!wasOn){for(const c of db.cs)if(autoReplyCandidate(c)){c.status='AI 接待';delete c.llm;delete c.llmPending}}finish(replyOn?(db.autoMode?'已启用规则自动办理与 AI 自动接待':'已启用 AI 自动接待'):'已关闭 AI 自动接待，回到建议确认模式')}),
+    <div class="row">${btn('low','切换当前会话置信度','','Gauge')}${btn('reset','重置演示','danger','RotateCcw')}</div>`,'保存设置',()=>{db.fail=$('#fail').checked;db.autoMode=$('#auto').checked;const replyOn=$('#autoReply').checked;db.autoReply=replyOn;finish(replyOn?(db.autoMode?'已启用规则自动办理与 AI 首轮接待':'已启用 AI 首轮接待（新来信实时生成，基线样例不消耗模型调用）'):'已关闭 AI 自动接待，回到建议确认模式')}),
   resetNow:()=>{dialog.close();try{localStorage.removeItem(key)}catch{};history.replaceState(null,'','#desk/c1');location.reload()},
-  reset:()=>confirmStep('重置本地演示？','将丢弃此版本中的草稿、审批和知识改动，其他版本演示不受影响。','确认重置',()=>{db=fresh();Object.assign(ui,{queue:'全部',oldest:false,filter:'全部',cat:'全部',sample:'全部',task:'全部',range:'7d',qs:'',ks:'',ts:'',pid:1,ps:'',dept:'全部',kid:'KB-101',tid:'',sid:1});for(const k of Object.keys(positions))delete positions[k];navigate('desk','c1',true);toast('已重置本地演示')}),
+  reset:()=>confirmStep('重置本地演示？','将丢弃此版本中的草稿、审批和知识改动，其他版本演示不受影响。','确认重置',()=>{db=fresh();Object.assign(ui,{queue:'全部',oldest:false,mine:false,filter:'全部',cat:'全部',sample:'全部',task:'全部',range:'7d',qs:'',ks:'',ts:'',pid:1,ps:'',dept:'全部',kid:'KB-101',tid:'',sid:1});for(const k of Object.keys(positions))delete positions[k];navigate('desk','c1',true);toast('已重置本地演示')}),
   low:()=>{
     const c=conv(ui.cid)
     if(!c||closed(c))return error('请先选择进行中的会话')

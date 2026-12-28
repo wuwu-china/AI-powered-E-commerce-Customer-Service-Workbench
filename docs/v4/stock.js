@@ -30,7 +30,19 @@ function fitText(c){
   const alt=p.variants.find(x=>x.spec.split(' × ').map(Number).every((n,i)=>n>c.activity[i])&&available(x)>0)
   return `这款${p.name}的内袋净尺寸为 ${v.spec} cm。对比带壳尺寸 ${c.activity.join(' × ')} cm（客户提供），${fits?'三边都留有余量，建议再确认开口和边角。':'至少一边余量不足，建议考虑加大款'+(alt?`：${alt.label} 内袋 ${alt.spec} cm，当前可用 ${available(alt)} 件`:'，当前其他规格也缺货')+'。'}`
 }
+function orderLogisticsText(c){
+  const t=related(c).find(x=>x.type==='物流协查'&&openTicket(x))||related(c).find(x=>x.type==='物流协查')
+  const n=c.order.nodes?.find(x=>!/^(?:换货|错发补正|退货退款|寄修|补发配件|价保|物流协查) · /.test(String(x.x)))
+  return `您的订单 ${c.order.no} 当前物流状态为「${c.order.status}」${c.order.tracking?`，运单号 ${c.order.tracking}`:''}${n?`，最新轨迹：${n.t} ${n.x}`:''}${t?`；物流协查 ${t.id} 处于「${t.status}」阶段`:''}。`
+}
+function projectProgressText(c){
+  const t=related(c).find(openTicket)||related(c)[0]
+  if(t)return `您的${t.type}申请（${t.id}）目前处于「${t.status}」阶段${t.lock?`，已预留 ${variant(t.lock).label}`:''}${t.outbound?`，运单号 ${t.outbound}`:''}${t.cents?`，申请金额 ${money(t.cents)}，最终以处理回执为准`:''}。`
+  return `您的订单 ${c.order.no} 当前状态为「${c.order.status}」，暂无在办售后工单。`
+}
 function baseRecommendation(c){
+  if(!closed(c)&&c.incoming?.intent==='物流查询')return orderLogisticsText(c)
+  if(!closed(c)&&c.incoming?.intent==='进度催问')return projectProgressText(c)
   const t=related(c).find(t=>t.notice&&!t.notified)||related(c).find(openTicket)||related(c)[0],p=product(c.pid),v=selected(c)
   if(c.confirmed)return '感谢您的确认，还有问题可以随时联系我。'
   if(t){
@@ -64,6 +76,8 @@ function recommendation(c){
     else if(intent==='价保')text=`可以帮您核对价保。本单可申请价差 ${money(priceDrop(c))}，提交后需主管审核。`
     else if(intent==='寄修')text=bag?'可以按寄修处理，请确认购买凭证、受损照片与维修范围。':'这款属于服装类目，暂不支持寄修，可以为您申请换货或退货退款，请确认更倾向哪种方案。'
     else if(intent==='补发配件')text=bag?'可以按配件补发处理，请确认款号、损坏位置与购买凭证。':'这款属于服装类目，暂不支持配件补发，可以为您申请换货或退货退款，请确认更倾向哪种方案。'
+    else if(intent==='物流查询')text=orderLogisticsText(c)
+    else if(intent==='进度催问')text=projectProgressText(c)
     if(text)return text+note
   }
   const base=baseRecommendation(c)
