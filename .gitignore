@@ -1,0 +1,12 @@
+# local secrets (never commit)
+.env
+.env.*
+.deepseek.local
+*.key
+.claude/settings.local.json
+
+# dependencies / logs / OS junk
+node_modules/
+*.log
+.DS_Store
+Thumbs.db

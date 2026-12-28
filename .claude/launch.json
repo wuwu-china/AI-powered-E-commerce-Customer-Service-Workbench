@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "gewai-v4",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["docs/v4/deepseek-proxy.cjs"],
+      "port": 4174
+    }
+  ]
+}

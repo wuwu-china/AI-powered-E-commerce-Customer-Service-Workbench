@@ -1,0 +1,1294 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>拾喂食品 · 智能客服工作台</title>
+<style>
+/* ================= 设计令牌 ================= */
+:root{
+  --bg:#FBFAF8; --surface:#FFFFFF; --rail:#1B1917; --rail-hover:#2A2724;
+  --line:#EDEADD; --line-soft:#F4F1ED;
+  --text:#221F1D; --text-2:#5A5551; --text-3:#8A8580;
+  --primary:#BA3F00; --primary-weak:#FCF1EA;
+  --green:#2F6B4F; --green-weak:#EDF4EF;
+  --warn:#B7791F; --warn-weak:#FBF3E4;
+  --danger:#B42318; --danger-weak:#FDF0EE;
+  --radius:10px; --radius-sm:8px;
+  --shadow:0 1px 3px rgba(34,31,29,.05), 0 8px 24px rgba(34,31,29,.04);
+}
+*{box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  margin:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+  font-size:13px;line-height:1.6;-webkit-font-smoothing:antialiased;
+  overflow:hidden;
+}
+button{font-family:inherit;font-size:13px;cursor:pointer;border:none;background:none;color:inherit;}
+input,textarea{font-family:inherit;font-size:13px;color:var(--text);}
+h1,h2,h3{font-family:"Noto Serif SC","Source Han Serif SC",Georgia,"Songti SC",serif;margin:0;font-weight:600;}
+.num{font-variant-numeric:tabular-nums;}
+
+/* ================= 布局 ================= */
+.app{display:flex;height:100vh;overflow:hidden;}
+.rail{
+  width:220px;flex:0 0 220px;background:var(--rail);color:#fff;
+  display:flex;flex-direction:column;position:relative;
+}
+.rail-brand{display:flex;align-items:center;gap:10px;padding:20px 18px 18px;}
+.brand-mark{
+  width:26px;height:26px;border-radius:7px;background:var(--primary);
+  display:flex;align-items:center;justify-content:center;
+  font-family:"Noto Serif SC",serif;font-size:15px;font-weight:700;color:#fff;
+}
+.brand-txt{line-height:1.25;}
+.brand-txt b{display:block;font-family:"Noto Serif SC",serif;font-size:15px;letter-spacing:.5px;}
+.brand-txt span{display:block;font-size:10.5px;color:#9C9691;letter-spacing:.5px;}
+.rail-nav{padding:8px 10px;flex:1;}
+.nav-item{
+  display:flex;align-items:center;gap:10px;width:100%;
+  padding:10px 10px 10px 14px;border-radius:var(--radius-sm);
+  color:#C9C4BE;font-size:13px;margin-bottom:2px;position:relative;text-align:left;
+}
+.nav-item:hover{background:var(--rail-hover);color:#fff;}
+.nav-item.on{background:var(--rail-hover);color:#fff;}
+.nav-item.on::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;background:var(--primary);border-radius:2px;}
+.nav-ico{width:15px;height:15px;opacity:.85;flex:0 0 15px;}
+.nav-badge{margin-left:auto;background:var(--primary);color:#fff;font-size:10.5px;min-width:17px;height:17px;border-radius:9px;display:flex;align-items:center;justify-content:center;padding:0 4px;}
+.rail-foot{padding:14px 18px 18px;border-top:1px solid #2E2A26;font-size:10.5px;color:#8B8580;line-height:1.9;}
+.dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:#5FBF8C;margin-right:5px;vertical-align:1px;}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;}
+.topbar{
+  height:58px;flex:0 0 58px;background:#fff;border-bottom:1px solid var(--line);
+  display:flex;align-items:center;justify-content:space-between;padding:0 20px;
+}
+.topbar-l{display:flex;align-items:baseline;gap:12px;min-width:0;}
+.topbar h1{font-size:18px;letter-spacing:.3px;white-space:nowrap;}
+.topbar-meta{font-size:11.5px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.topbar-r{display:flex;align-items:center;gap:14px;}
+.online{font-size:11.5px;color:var(--text-2);display:flex;align-items:center;}
+.online .dot{background:var(--green);}
+.agent-chip{display:flex;align-items:center;gap:8px;padding:4px 8px;border:1px solid var(--line);border-radius:20px;}
+.avatar{width:24px;height:24px;border-radius:50%;background:var(--primary-weak);color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;}
+.agent-chip b{display:block;font-size:11.5px;font-weight:600;line-height:1.2;}
+.agent-chip span{display:block;font-size:10px;color:var(--text-3);line-height:1.2;}
+.ghost-btn{border:1px solid var(--line);border-radius:var(--radius-sm);padding:5px 10px;font-size:11.5px;color:var(--text-2);background:#fff;}
+.ghost-btn:hover{border-color:#DCD6C9;background:var(--line-soft);}
+.content{flex:1;min-height:0;height:calc(100vh - 58px);padding:14px 16px 16px;overflow:hidden;}
+.page{display:none;height:100%;min-height:0;}
+.page.on{display:block;}
+
+/* ================= 通用组件 ================= */
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);display:flex;flex-direction:column;min-height:0;overflow:hidden;}
+.panel-hd{padding:13px 16px;border-bottom:1px solid var(--line-soft);display:flex;align-items:center;justify-content:space-between;gap:8px;flex:0 0 auto;}
+.panel-hd h2{font-size:14.5px;letter-spacing:.2px;}
+.panel-hd .sub{font-size:11px;color:var(--text-3);}
+.panel-bd{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;}
+.panel-bd::-webkit-scrollbar{width:6px;}
+.panel-bd::-webkit-scrollbar-thumb{background:#E2DDD2;border-radius:3px;}
+.badge{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:4px;font-size:10.5px;line-height:1;white-space:nowrap;}
+.b-wait{background:var(--warn-weak);color:var(--warn);}
+.b-ai{background:var(--green-weak);color:var(--green);}
+.b-neg{background:var(--danger-weak);color:var(--danger);}
+.b-done{background:#F1EEEA;color:#7A746E;}
+.b-gray{background:#F4F1ED;color:var(--text-2);}
+.chip{display:inline-flex;align-items:center;height:19px;padding:0 7px;border:1px solid var(--line);border-radius:4px;font-size:10.5px;color:var(--text-2);background:#fff;}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:30px;padding:0 13px;border-radius:6px;font-size:12.5px;transition:background .15s,border-color .15s,transform .1s;white-space:nowrap;}
+.btn:active{transform:translateY(1px);}
+.btn-primary{background:var(--primary);color:#fff;}
+.btn-primary:hover{background:#A63700;}
+.btn-primary:disabled{background:#E3D8CF;color:#A79E96;cursor:not-allowed;}
+.btn-second{background:#fff;border:1px solid var(--line);color:var(--text);}
+.btn-second:hover{background:var(--line-soft);border-color:#DCD6C9;}
+.btn-text{color:var(--primary);padding:0 6px;height:28px;}
+.btn-text:hover{background:var(--primary-weak);border-radius:6px;}
+.btn-danger{background:var(--danger);color:#fff;}
+.btn-danger:hover{background:#9E1F14;}
+.btn-sm{height:26px;padding:0 10px;font-size:11.5px;border-radius:5px;}
+.field{display:flex;gap:8px;padding:5px 0;font-size:12px;line-height:1.55;}
+.field .k{flex:0 0 74px;color:var(--text-3);}
+.field .v{flex:1;color:var(--text);word-break:break-word;}
+.section{padding:14px 18px;border-bottom:1px solid var(--line-soft);}
+.section:last-child{border-bottom:none;}
+.sec-title{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;margin-bottom:8px;}
+.sec-title::before{content:"";width:2px;height:12px;background:var(--primary);border-radius:1px;}
+.sec-title .r{margin-left:auto;font-weight:400;font-size:11px;color:var(--text-3);}
+.tabs{display:flex;gap:16px;padding:0 16px;border-bottom:1px solid var(--line-soft);flex:0 0 auto;}
+.tab{padding:9px 0 8px;font-size:12.5px;color:var(--text-2);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;}
+.tab:hover{color:var(--text);}
+.tab.on{color:var(--primary);border-bottom-color:var(--primary);font-weight:600;}
+.tab .n{font-size:10.5px;color:var(--text-3);margin-left:3px;}
+.empty{padding:34px 16px;text-align:center;color:var(--text-3);font-size:12px;}
+
+/* ================= 工作台 ================= */
+.wb{display:grid;grid-template-columns:296px minmax(0,1fr) 336px;gap:12px;height:100%;}
+.q-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px;}
+.q-head h2{font-size:14.5px;}
+.q-head span{font-size:11px;color:var(--text-3);}
+.q-tabs{display:flex;gap:14px;padding:0 16px;border-bottom:1px solid var(--line-soft);}
+.q-tab{padding:8px 0;font-size:12px;color:var(--text-2);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;}
+.q-tab.on{color:var(--primary);border-bottom-color:var(--primary);font-weight:600;}
+.q-tab b{font-weight:600;font-size:10.5px;color:var(--text-3);margin-left:2px;}
+.conv{
+  padding:11px 14px 10px;border-bottom:1px solid var(--line-soft);border-left:3px solid transparent;cursor:pointer;position:relative;
+}
+.conv:hover{background:#FCFBF9;}
+.conv.on{background:#fff;border-left-color:var(--primary);box-shadow:inset 0 0 0 1px var(--line-soft);}
+.conv-top{display:flex;align-items:center;justify-content:space-between;gap:6px;}
+.conv-name{font-size:13px;font-weight:600;display:flex;align-items:center;gap:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.neg-dot{width:5px;height:5px;border-radius:50%;background:var(--danger);flex:0 0 5px;}
+.conv-time{font-size:10.5px;color:var(--text-3);flex:0 0 auto;}
+.conv-prev{font-size:11.5px;color:var(--text-3);margin:3px 0 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.conv-tags{display:flex;align-items:center;gap:5px;}
+.conv-unread{margin-left:auto;background:var(--danger);color:#fff;font-size:10px;min-width:16px;height:16px;border-radius:8px;display:flex;align-items:center;justify-content:center;padding:0 4px;}
+.q-foot{padding:10px 16px;border-top:1px solid var(--line-soft);font-size:10.5px;color:var(--text-3);line-height:1.9;flex:0 0 auto;}
+
+.chat-hd{display:flex;align-items:center;gap:8px;padding:11px 16px;border-bottom:1px solid var(--line-soft);flex:0 0 auto;flex-wrap:nowrap;}
+.chat-hd .who{font-size:14px;font-weight:600;flex:0 0 auto;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.chat-hd .meta{font-size:10.5px;color:var(--text-3);flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.chat-hd .acts{margin-left:auto;display:flex;gap:6px;flex:0 0 auto;}
+.chat-hd .acts .btn{padding:0 10px;}
+.chat-bd{padding:16px 18px 8px;flex:1;min-height:0;overflow-y:auto;background:#fff;}
+.chat-bd::-webkit-scrollbar{width:6px;}
+.chat-bd::-webkit-scrollbar-thumb{background:#E2DDD2;border-radius:3px;}
+.msg{display:flex;flex-direction:column;align-items:flex-start;margin-bottom:14px;max-width:86%;}
+.msg.me{align-items:flex-end;margin-left:auto;}
+.msg-label{font-size:10.5px;color:var(--text-3);margin-bottom:5px;padding:0 2px;}
+.bubble{background:#fff;border:1px solid var(--line);border-radius:2px 10px 10px 10px;padding:10px 13px;font-size:13px;line-height:1.7;color:var(--text);}
+.msg.me .bubble{background:var(--text);color:#fff;border-color:var(--text);border-radius:10px 2px 10px 10px;}
+.bubble.ai{background:var(--primary-weak);border-color:#F2DCCF;}
+.bubble.ai .ai-tag{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--primary);margin-bottom:5px;}
+.sys{display:flex;justify-content:center;margin:6px 0 14px;}
+.sys span{background:#F6F3EE;color:var(--text-3);font-size:10.5px;padding:4px 12px;border-radius:20px;}
+
+.sug{border:1px solid #E9C9B6;border-left:3px solid var(--primary);border-radius:var(--radius-sm);background:#fff;padding:12px 14px;margin-bottom:14px;box-shadow:var(--shadow);}
+.sug-hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--text-2);}
+.sug-hd .sep{color:#D8D2C6;}
+.sug-hd .lab{color:var(--text-3);}
+.sug-hd b{color:var(--text);font-weight:600;}
+.conf-hi{color:var(--green);font-weight:600;}
+.conf-mid{color:var(--warn);font-weight:600;}
+.conf-low{color:var(--danger);font-weight:600;}
+.sug-body{font-size:13px;line-height:1.8;margin:9px 0 8px;color:var(--text);white-space:pre-wrap;}
+.sug-kb{font-size:11px;color:var(--text-3);display:flex;align-items:center;gap:6px;}
+.sug-kb a{color:var(--text-2);text-decoration:none;border-bottom:1px dashed #D6CFC3;cursor:pointer;}
+.sug-kb a:hover{color:var(--primary);border-bottom-color:var(--primary);}
+.sug-risk{font-size:11px;color:var(--warn);background:var(--warn-weak);border-radius:4px;padding:5px 8px;margin-top:8px;}
+.sug-acts{display:flex;gap:8px;margin-top:10px;align-items:center;}
+.sug.adopted{background:#FBFDFB;border-color:#CFE2D6;border-left-color:var(--green);}
+.sug.adopted .sug-body{color:var(--text-2);}
+.sug.adopted .sug-acts{display:none;}
+.sug-note{font-size:11px;color:var(--green);display:flex;align-items:center;gap:5px;margin-top:6px;}
+.sug.ignored{opacity:.62;}
+
+.composer{flex:0 0 auto;border-top:1px solid var(--line-soft);padding:10px 16px 12px;background:#fff;}
+.quick{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;}
+.quick button{border:1px solid var(--line);background:#fff;border-radius:14px;padding:3px 10px;font-size:11.5px;color:var(--text-2);}
+.quick button:hover{border-color:#D9CFC1;background:var(--primary-weak);color:var(--primary);}
+.composer-row{display:flex;gap:8px;align-items:flex-end;}
+.composer textarea{
+  flex:1;resize:none;height:56px;border:1px solid var(--line);border-radius:var(--radius-sm);
+  padding:8px 10px;line-height:1.55;background:#fff;outline:none;
+}
+.composer textarea:focus{border-color:#D9C6B8;box-shadow:0 0 0 2px #FAF1EA;}
+.composer-foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:10px;}
+.composer-foot .hint{font-size:10.5px;color:var(--text-3);}
+
+.cust-hd{padding:13px 16px;border-bottom:1px solid var(--line-soft);flex:0 0 auto;}
+.cust-hd h2{font-size:14.5px;}
+.cust-hd .sub{font-size:11px;color:var(--text-3);margin-top:2px;}
+.tl{position:relative;padding-left:14px;}
+.tl::before{content:"";position:absolute;left:3px;top:4px;bottom:4px;width:1px;background:var(--line);}
+.tl-item{position:relative;padding-bottom:9px;}
+.tl-item:last-child{padding-bottom:0;}
+.tl-item::before{content:"";position:absolute;left:-14px;top:5px;width:6px;height:6px;border-radius:50%;background:#CFC8BB;border:1px solid #fff;}
+.tl-item.done::before{background:var(--green);}
+.tl-item.warn::before{background:var(--primary);}
+.tl-time{font-size:10.5px;color:var(--text-3);}
+.tl-txt{font-size:11.5px;color:var(--text-2);line-height:1.55;}
+
+/* ================= 工单 ================= */
+.tk{display:flex;flex-direction:column;gap:12px;height:100%;}
+.statbar{background:#fff;border:1px solid var(--line);border-radius:var(--radius);display:flex;align-items:center;padding:14px 20px;gap:0;flex:0 0 auto;}
+.stat{flex:1;padding:0 16px;border-right:1px solid var(--line-soft);}
+.stat:first-child{padding-left:0;}
+.stat:last-child{border-right:none;}
+.stat .lab{font-size:11px;color:var(--text-3);}
+.stat .val{font-family:"Noto Serif SC",serif;font-size:22px;font-weight:600;line-height:1.25;}
+.stat .val small{font-size:11px;font-family:inherit;font-weight:400;color:var(--text-3);margin-left:2px;}
+.tk-grid{flex:1;min-height:0;display:grid;grid-template-columns:404px minmax(0,1fr);gap:12px;}
+.tk-list{padding:0;}
+.tk-card{padding:12px 16px;border-bottom:1px solid var(--line-soft);border-left:3px solid transparent;cursor:pointer;}
+.tk-card:hover{background:#FCFBF9;}
+.tk-card.on{background:#fff;border-left-color:var(--primary);box-shadow:inset 0 0 0 1px var(--line-soft);}
+.tk-card.over{background:#FEFAFA;}
+.tk-card-top{display:flex;align-items:center;gap:7px;}
+.tk-id{font-size:11px;color:var(--text-3);letter-spacing:.3px;}
+.tk-wait{margin-left:auto;font-size:11px;color:var(--text-3);}
+.tk-wait.hot{color:var(--danger);font-weight:600;}
+.tk-card-mid{font-size:12.5px;margin:4px 0 5px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.tk-card-mid b{font-weight:600;}
+.tk-card-bot{display:flex;align-items:center;gap:8px;font-size:11px;}
+.tk-amt{font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;}
+.tk-ai{color:var(--green);}
+.tk-ai.wait{color:var(--warn);}
+.detail-hd{padding:14px 18px 12px;border-bottom:1px solid var(--line-soft);}
+.detail-hd h2{font-size:17px;letter-spacing:.3px;}
+.detail-hd .sub{font-size:11.5px;color:var(--text-3);margin-top:3px;}
+.ai-box{background:var(--green-weak);border:1px solid #D7E6DC;border-radius:var(--radius-sm);padding:11px 13px;}
+.ai-box .t{font-size:12.5px;font-weight:600;color:var(--green);margin-bottom:3px;}
+.ai-box .d{font-size:12px;color:#3F5B4C;line-height:1.65;}
+.ai-risk{margin-top:8px;font-size:11px;color:var(--warn);background:var(--warn-weak);border-radius:4px;padding:5px 8px;}
+.detail-foot{flex:0 0 auto;border-top:1px solid var(--line-soft);padding:11px 18px;display:flex;align-items:center;justify-content:space-between;background:#fff;}
+.alert{border-radius:6px;padding:7px 10px;font-size:11.5px;margin:0 18px 0;background:var(--danger-weak);color:var(--danger);}
+
+/* ================= 知识库 ================= */
+.kb{display:grid;grid-template-columns:352px minmax(0,1fr) 296px;gap:12px;height:100%;}
+.kb-search{padding:10px 14px;border-bottom:1px solid var(--line-soft);}
+.kb-search input{width:100%;height:30px;border:1px solid var(--line);border-radius:6px;padding:0 10px;background:#FCFBF9;outline:none;}
+.kb-search input:focus{border-color:#D9C6B8;background:#fff;}
+.kb-item{padding:11px 14px;border-bottom:1px solid var(--line-soft);border-left:3px solid transparent;cursor:pointer;}
+.kb-item:hover{background:#FCFBF9;}
+.kb-item.on{background:#fff;border-left-color:var(--primary);box-shadow:inset 0 0 0 1px var(--line-soft);}
+.kb-item-top{display:flex;align-items:center;gap:7px;}
+.kb-code{font-size:10.5px;color:var(--text-3);letter-spacing:.3px;}
+.kb-title{font-size:12.5px;font-weight:600;margin:3px 0 6px;line-height:1.45;}
+.kb-bot{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--text-3);}
+.kb-hits{margin-left:auto;}
+.kb-doc{padding:18px 22px 26px;}
+.kb-doc-hd{display:flex;align-items:flex-start;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--line-soft);margin-bottom:14px;}
+.kb-doc-hd h2{font-size:19px;line-height:1.4;}
+.kb-doc-meta{font-size:11px;color:var(--text-3);margin-top:4px;}
+.kb-doc-hd .acts{margin-left:auto;display:flex;gap:8px;flex:0 0 auto;align-items:center;}
+.doc-sec{margin-bottom:16px;}
+.doc-sec h3{font-size:13px;margin-bottom:6px;}
+.doc-sec p,.doc-sec li{font-size:12.5px;line-height:1.85;color:#3A3632;}
+.doc-sec ul{margin:0;padding-left:18px;}
+.doc-sec li{margin-bottom:4px;}
+.forbidden{background:var(--danger-weak);border-left:3px solid #E4B4AE;border-radius:0 6px 6px 0;padding:10px 12px;font-size:12.5px;color:#7A2A22;line-height:1.75;}
+[contenteditable]:focus{outline:2px solid #F6E3D8;outline-offset:3px;border-radius:4px;}
+.qa-item{padding:10px 0;border-bottom:1px dashed var(--line);cursor:pointer;}
+.qa-item:last-child{border-bottom:none;}
+.qa-date{font-size:10.5px;color:var(--text-3);}
+.qa-txt{font-size:11.5px;color:var(--text-2);line-height:1.6;margin-top:2px;}
+.note{font-size:10.5px;color:var(--text-3);line-height:1.7;background:#FAF7F2;border-radius:6px;padding:8px 10px;}
+
+/* ================= 看板 ================= */
+.dash{height:100%;overflow-y:auto;padding-right:2px;}
+.dash::-webkit-scrollbar{width:6px;}
+.dash::-webkit-scrollbar-thumb{background:#E2DDD2;border-radius:3px;}
+.dash-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.dash-top .t{font-size:11.5px;color:var(--text-3);}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#fff;}
+.seg button{padding:5px 12px;font-size:11.5px;color:var(--text-2);}
+.seg button.on{background:var(--primary);color:#fff;}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:12px;}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:13px 14px;position:relative;}
+.kpi .lab{font-size:11px;color:var(--text-3);white-space:nowrap;}
+.kpi .val{font-family:"Noto Serif SC",serif;font-size:23px;font-weight:600;line-height:1.3;margin-top:2px;}
+.kpi .val small{font-family:inherit;font-size:11px;color:var(--text-3);font-weight:400;}
+.kpi .delta{font-size:10.5px;margin-top:2px;}
+.up{color:var(--green);} .down{color:var(--danger);} .flat{color:var(--text-3);}
+.kpi .tip{font-size:10px;color:var(--text-3);margin-top:3px;}
+.kpi .info{position:absolute;right:10px;top:9px;width:13px;height:13px;border:1px solid #D6CFC2;border-radius:50%;font-size:9px;color:var(--text-3);display:flex;align-items:center;justify-content:center;cursor:help;}
+.kpi .info:hover::after{content:attr(data-tip);position:absolute;right:0;top:20px;width:200px;background:#221F1D;color:#fff;font-size:10.5px;line-height:1.5;padding:6px 8px;border-radius:6px;z-index:9;white-space:normal;}
+.grid2{display:grid;grid-template-columns:1.85fr 1fr;gap:12px;margin-bottom:12px;}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px 16px;}
+.card-hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:4px;}
+.card-hd h2{font-size:13.5px;}
+.card-hd .sub{font-size:10.5px;color:var(--text-3);}
+.card-sub{font-size:10.5px;color:var(--text-3);margin-bottom:10px;}
+.chart{display:flex;align-items:flex-end;gap:14px;height:150px;padding:12px 4px 0;position:relative;border-bottom:1px solid var(--line-soft);}
+.target{position:absolute;left:0;right:0;border-top:1px dashed #C9A28F;z-index:1;}
+.target span{position:absolute;right:0;top:-15px;font-size:10px;color:var(--primary);background:#fff;padding:0 4px;}
+.col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;position:relative;z-index:2;}
+.col .bar{width:100%;max-width:44px;background:#D8D2C6;border-radius:2px 2px 0 0;transition:height .4s ease;}
+.col.cur .bar{background:var(--primary);}
+.col .v{font-size:10px;color:var(--text-2);margin-bottom:3px;font-variant-numeric:tabular-nums;}
+.xaxis{display:flex;gap:14px;padding:6px 4px 0;}
+.xaxis span{flex:1;text-align:center;font-size:10px;color:var(--text-3);}
+.ibar{margin-bottom:9px;}
+.ibar-top{display:flex;justify-content:space-between;font-size:11.5px;color:var(--text-2);margin-bottom:3px;}
+.ibar-top .n{font-variant-numeric:tabular-nums;color:var(--text);}
+.itrack{height:7px;background:#F1EEE8;border-radius:4px;overflow:hidden;}
+.ifill{height:100%;background:var(--primary);border-radius:4px;}
+.ifill.soft{background:#D9B3A0;}
+.list-row{display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid var(--line-soft);cursor:pointer;}
+.list-row:last-child{border-bottom:none;}
+.list-row:hover{background:#FCFBF9;}
+.lr-main{flex:1;min-width:0;}
+.lr-t{font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.lr-s{font-size:11px;color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.lr-r{flex:0 0 auto;text-align:right;}
+
+/* ================= 浮层 / toast ================= */
+.mask{position:fixed;inset:0;background:rgba(34,31,29,.34);display:none;align-items:center;justify-content:center;z-index:40;}
+.mask.on{display:flex;}
+.modal{background:#fff;border-radius:12px;width:440px;box-shadow:0 24px 60px rgba(0,0,0,.2);overflow:hidden;}
+.modal-hd{padding:16px 20px 10px;font-size:15px;font-weight:600;font-family:"Noto Serif SC",serif;}
+.modal-bd{padding:0 20px 6px;font-size:12.5px;color:var(--text-2);line-height:1.7;}
+.modal-bd .amt{font-size:19px;font-family:"Noto Serif SC",serif;color:var(--primary);font-weight:600;}
+.modal-bd textarea{width:100%;height:76px;margin-top:8px;border:1px solid var(--line);border-radius:6px;padding:8px 10px;resize:none;outline:none;}
+.modal-bd textarea:focus{border-color:#D9C6B8;}
+.reasons{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}
+.reasons button{font-size:10.5px;border:1px solid var(--line);border-radius:12px;padding:2px 8px;color:var(--text-2);background:#fff;}
+.reasons button:hover{border-color:var(--primary);color:var(--primary);}
+.modal-ft{padding:14px 20px 18px;display:flex;justify-content:flex-end;gap:8px;}
+.toast{position:fixed;right:24px;bottom:24px;z-index:60;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none;}
+.toast-item{background:#221F1D;color:#fff;font-size:12px;padding:9px 14px;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);animation:tin .2s ease;}
+.toast-item.ok{background:#2F6B4F;}
+.toast-item.err{background:#9E1F14;}
+@keyframes tin{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+.demo-menu{position:absolute;right:20px;top:52px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:6px;display:none;z-index:30;width:190px;}
+.demo-menu.on{display:block;}
+.demo-menu button{display:block;width:100%;text-align:left;padding:7px 10px;font-size:11.5px;border-radius:5px;color:var(--text-2);}
+.demo-menu button:hover{background:var(--line-soft);color:var(--text);}
+@media (max-width:1280px){
+  .wb{grid-template-columns:270px minmax(0,1fr) 300px;}
+  .kpis{grid-template-columns:repeat(3,minmax(0,1fr));}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- 左侧导航 -->
+  <aside class="rail">
+    <div class="rail-brand">
+      <div class="brand-mark">拾</div>
+      <div class="brand-txt"><b>拾喂食品</b><span>智能客服工作台</span></div>
+    </div>
+    <nav class="rail-nav" id="nav">
+      <button class="nav-item on" data-page="workbench">
+        <svg class="nav-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M1.5 6h13M5 6v7.5"/></svg>
+        工作台<span class="nav-badge">2</span>
+      </button>
+      <button class="nav-item" data-page="tickets">
+        <svg class="nav-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 4.5h12v7H2z"/><path d="M2 7h12M5.5 4.5V9"/></svg>
+        售后工单<span class="nav-badge">4</span>
+      </button>
+      <button class="nav-item" data-page="kb">
+        <svg class="nav-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M3 2.5h7l3 3v8H3z"/><path d="M10 2.5v3h3"/></svg>
+        知识库<span class="nav-badge">1</span>
+      </button>
+      <button class="nav-item" data-page="dashboard">
+        <svg class="nav-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2.5 13.5v-5M8 13.5v-9M13.5 13.5v-3"/></svg>
+        服务看板
+      </button>
+    </nav>
+    <div class="rail-foot">
+      <div><span class="dot"></span>AI 引擎正常 · V2.4</div>
+      <div>知识库 128 条 · <span style="color:#C9A28F">1 条待复核</span></div>
+    </div>
+  </aside>
+
+  <!-- 主区域 -->
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-l">
+        <h1 id="pageTitle">客服工作台</h1>
+        <div class="topbar-meta" id="pageMeta">今日已接 42 单 · 平均首响 6.2s</div>
+      </div>
+      <div class="topbar-r">
+        <div class="online"><span class="dot"></span><span id="onlineTxt">在线 · 已接 3</span></div>
+        <div class="agent-chip">
+          <div class="avatar">王</div>
+          <div><b>王敏</b><span>客服 · CS-2041</span></div>
+        </div>
+        <button class="ghost-btn" id="demoBtn">演示控制</button>
+      </div>
+    </header>
+
+    <div class="content">
+      <!-- ============ 工作台 ============ -->
+      <section class="page on" id="page-workbench">
+        <div class="wb">
+          <div class="panel">
+            <div class="q-head"><h2>会话队列</h2><span>6 个进行中</span></div>
+            <div class="q-tabs" id="qTabs">
+              <button class="q-tab on" data-f="all">全部<b>12</b></button>
+              <button class="q-tab" data-f="wait">待接<b>2</b></button>
+              <button class="q-tab" data-f="ai">AI处理中<b>3</b></button>
+              <button class="q-tab" data-f="agent">人工<b>1</b></button>
+            </div>
+            <div class="panel-bd" id="convList"></div>
+            <div class="q-foot">
+              <div><span class="dot"></span>AI 引擎正常 · V2.4</div>
+              <div>知识库 128 条 · 1 条待复核</div>
+            </div>
+          </div>
+
+          <div class="panel" id="chatPanel"></div>
+
+          <div class="panel">
+            <div class="cust-hd">
+              <h2>客户与订单</h2>
+              <div class="sub" id="custSub">—</div>
+            </div>
+            <div class="panel-bd" id="custPanel"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 售后工单 ============ -->
+      <section class="page" id="page-tickets">
+        <div class="tk">
+          <div class="statbar">
+            <div class="stat"><div class="lab">待审核</div><div class="val" id="stWait">4</div></div>
+            <div class="stat"><div class="lab">处理中</div><div class="val" id="stDoing">2</div></div>
+            <div class="stat"><div class="lab">今日已完成</div><div class="val">13</div></div>
+            <div class="stat"><div class="lab">超时预警</div><div class="val" style="color:var(--danger)" id="stOver">1</div></div>
+            <div class="stat"><div class="lab">AI 自动通过率</div><div class="val" style="color:var(--green)">64<small>%</small></div></div>
+            <div class="stat" style="flex:0 0 auto;text-align:right"><div class="lab">共 8 单待处理队列</div></div>
+          </div>
+          <div class="tk-grid">
+            <div class="panel">
+              <div class="tabs" id="tkTabs">
+                <button class="tab on" data-f="all">全部</button>
+                <button class="tab" data-f="待审核">待审核</button>
+                <button class="tab" data-f="处理中">处理中</button>
+                <button class="tab" data-f="已完成">已完成</button>
+                <button class="tab" data-f="超时">超时</button>
+              </div>
+              <div class="panel-bd" id="tkList"></div>
+            </div>
+            <div class="panel" id="tkDetail"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 知识库 ============ -->
+      <section class="page" id="page-kb">
+        <div class="kb">
+          <div class="panel">
+            <div class="panel-hd"><h2>知识库</h2><span class="sub">共 128 条</span></div>
+            <div class="kb-search"><input id="kbSearch" placeholder="搜索条目、政策或话术" /></div>
+            <div class="tabs" id="kbTabs" style="padding:0 12px;gap:12px">
+              <button class="tab on" data-f="全部">全部</button>
+              <button class="tab" data-f="商品知识">商品知识</button>
+              <button class="tab" data-f="售后政策">售后政策</button>
+              <button class="tab" data-f="物流规则">物流规则</button>
+              <button class="tab" data-f="话术模板">话术模板</button>
+            </div>
+            <div class="panel-bd" id="kbList"></div>
+          </div>
+          <div class="panel"><div class="panel-bd" id="kbDoc" style="padding:0"></div></div>
+          <div class="panel">
+            <div class="panel-hd"><h2>质检与属性</h2><span class="sub" id="qaCount"></span></div>
+            <div class="panel-bd" id="kbSide"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 服务看板 ============ -->
+      <section class="page" id="page-dashboard">
+        <div class="dash">
+          <div class="dash-top">
+            <div class="t">数据源：智能客服工作台 · 更新于 06-16 15:00</div>
+            <div class="seg" id="seg">
+              <button data-r="today">今日</button>
+              <button data-r="7d" class="on">近 7 天</button>
+              <button data-r="30d">近 30 天</button>
+            </div>
+          </div>
+          <div class="kpis" id="kpis"></div>
+          <div class="grid2">
+            <div class="card">
+              <div class="card-hd"><h2>AI 独立解决率</h2><span class="sub">口径：会话在无人工介入下关闭的比例</span></div>
+              <div class="card-sub" id="trendSub">近 7 天 · 单位 %</div>
+              <div class="chart" id="trendChart"></div>
+              <div class="xaxis" id="trendX"></div>
+            </div>
+            <div class="card">
+              <div class="card-hd"><h2>客户意图分布</h2><span class="sub">近 7 天 · 8,942 条会话</span></div>
+              <div class="card-sub">按首轮意图归类，多意图取主意图</div>
+              <div id="intents"></div>
+            </div>
+          </div>
+          <div class="grid2" style="grid-template-columns:1fr 1fr;margin-bottom:0">
+            <div class="card">
+              <div class="card-hd"><h2>负向情绪待跟进</h2><span class="sub">规则 QC-07 · 点击进入会话处理</span></div>
+              <div id="negList"></div>
+            </div>
+            <div class="card">
+              <div class="card-hd"><h2>待审核售后</h2><span class="sub">按提交时间排序 · 超时阈值 4 小时</span></div>
+              <div id="pendList"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="mask"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast"></div>
+<div class="demo-menu" id="demoMenu">
+  <button data-act="reset">重置演示数据</button>
+  <button data-act="low">切换「低置信度」演示</button>
+  <button data-act="offline">切换坐席离线状态</button>
+</div>
+
+<script>
+/* ==================== MOCK 数据 ==================== */
+const MOCK = {
+  agent:{ name:"王敏", id:"CS-2041", online:true, serving:3, todayOrders:42, avgFirstReply:"6.2s" },
+  kpiSets:{
+    today:{ conversations:1284, aiResolveRate:71.6, aiDelta:0.4, handoffRate:19.2, handoffDelta:-0.6, firstReplyMedian:6.1, csat:4.68, csatDelta:0.02, csatSamples:312, negativeOpen:96, negativeHigh:18 },
+    "7d":{ conversations:8942, aiResolveRate:70.1, aiDelta:-4.9, handoffRate:20.3, handoffDelta:-0.8, firstReplyMedian:6.8, csat:4.66, csatDelta:0.03, csatSamples:2184, negativeOpen:96, negativeHigh:18 },
+    "30d":{ conversations:38610, aiResolveRate:71.3, aiDelta:1.8, handoffRate:19.8, handoffDelta:-1.2, firstReplyMedian:7.2, csat:4.61, csatDelta:0.06, csatSamples:9612, negativeOpen:96, negativeHigh:18 }
+  },
+  trend:{
+    "7d":[{d:"06-10",v:68.1},{d:"06-11",v:69.4},{d:"06-12",v:71.0},{d:"06-13",v:70.2},{d:"06-14",v:66.8},{d:"06-15",v:73.1},{d:"06-16",v:72.4}],
+    "30d":[{d:"W21",v:67.2},{d:"W22",v:69.0},{d:"W23",v:70.4},{d:"W24",v:71.3},{d:"W25",v:72.6}],
+    today:[{d:"09",v:69.2},{d:"10",v:71.0},{d:"11",v:72.4},{d:"12",v:70.8},{d:"13",v:73.6},{d:"14",v:72.9},{d:"15",v:71.6}]
+  },
+  intents:[["物流查询",34.2],["口味与适用人群",21.5],["售后 · 品质异常",16.8],["优惠与赠品",12.4],["地址与发票",8.6],["其他",6.5]],
+  negativeQueue:[
+    {c:"柚子味的夏天",s:"每日坚果哈喇味，孩子说吃着发苦",lv:"高优先级",t:"2 分钟前"},
+    {c:"小满",s:"直播间赠品两单都没收到",lv:"待跟进",t:"31 分钟前"},
+    {c:"悦悦妈",s:"薯片全碎，质疑退货运费",lv:"已转人工",t:"1 小时前"}
+  ],
+  pendingAudit:[
+    {id:"SH-2406-0181",c:"柚子味的夏天",r:"品质 · 口感异常",a:159.80,t:"1 小时 12 分"},
+    {id:"SH-2406-0179",c:"悦悦妈",r:"品质 · 包装破损",a:89.90,t:"2 小时 4 分"},
+    {id:"SH-2406-0176",c:"阿哲要瘦到130",r:"客户 · 拍错规格",a:45.00,t:"3 小时 26 分"},
+    {id:"SH-2406-0173",c:"小满",r:"赠品未发",a:19.90,t:"4 小时 41 分"}
+  ],
+  conversations:[
+    {
+      id:"c1", name:"柚子味的夏天", time:"2 分钟前", prev:"每日坚果拆开有股哈喇味，孩子说吃着发苦",
+      channel:"抖音", status:"待接", negative:true, unread:2, filter:"wait",
+      member:"黄金会员", orders:"18 笔 · ¥2,416.30", refunds:"近 90 天 1 次", lastAfter:"2024-04-08 换货（口味不符）",
+      order:{ no:"SP20240612-8871", product:"每日坚果 750g · 混合装 ×2", amount:"¥159.80", created:"2024-06-12 21:04", status:"已签收 · 06-15 21:40 本人签收",
+        nodes:[{t:"06-15 21:40",x:"已签收，本人签收"},{t:"06-14 08:05",x:"派送中 · 杭州余杭区网点"},{t:"06-13 19:22",x:"到达杭州余杭中转站"}] },
+      records:[{d:"2024-06-15",x:"AI 解决：物流签收提醒咨询（无人工介入）"},{d:"2024-04-08",x:"换货完成：口味不符 · 客服 李静"}],
+      timeline:[
+        {type:"customer", time:"14:02", text:"你好，上周拍的每日坚果今天拆开有股哈喇味，孩子说吃着发苦"},
+        {type:"ai", time:"14:02", conf:0.81, text:"非常抱歉影响口感，我这边可以直接为你安排售后，方便发一下包装上的生产批号吗？"},
+        {type:"customer", time:"14:04", text:"批号 20240518-A3，两袋都有味道"},
+        {type:"system", text:"客户情绪由中性转为负向，已加入待跟进队列 · 规则 QC-07"}
+      ],
+      suggestion:{ intent:"售后 · 品质异常", sentiment:"负向 · 焦虑", confidence:0.86,
+        content:"非常抱歉，批号 20240518-A3 属于 5 月 18 日批次，该批次的反馈我们已记录并同步给品控。为您优先安排整单退款 ¥159.80，商品无需寄回。审核通过后 2 小时内原路退回；同时补发一袋新批次每日坚果 750g 作为补偿，您看这样可以吗？",
+        kbId:"KB-104", kbTitle:"坚果类口感异常判定标准", kbVersion:"v3",
+        risk:"超出政策的减免需主管二次确认（当前补偿含补发，合计价值超 ¥200）",
+        adopted:false, ignored:false }
+    },
+    {
+      id:"c2", name:"阿哲要瘦到130", time:"15 分钟前", prev:"昨天拍的杭州什么时候能到？能改地址吗",
+      channel:"天猫", status:"AI处理中", negative:false, unread:0, filter:"ai",
+      member:"普通会员", orders:"6 笔 · ¥486.50", refunds:"近 90 天 0 次", lastAfter:"—",
+      order:{ no:"SF20240616-1120", product:"海盐味薯片 104g×6 组合装", amount:"¥79.20", created:"2024-06-16 09:12", status:"已发货 · 苏州仓 06-16 09:20 发出",
+        nodes:[{t:"06-16 14:40",x:"发往杭州，预计 06-17 送达"},{t:"06-16 11:35",x:"到达苏州转运中心"},{t:"06-16 09:20",x:"已从苏州仓发出"}] },
+      records:[{d:"2024-05-30",x:"AI 解决：优惠叠加咨询"}],
+      timeline:[
+        {type:"customer", time:"13:47", text:"昨天拍的，杭州什么时候能到？周末不在家，能改地址吗"},
+        {type:"ai", time:"13:47", conf:0.93, text:"您好，订单 06-16 09:20 已从苏州仓发出，杭州预计 06-17 下午送达。"},
+        {type:"customer", time:"13:49", text:"那改地址还来得及吗"}
+      ],
+      suggestion:{ intent:"物流 · 时效与改址", sentiment:"中性", confidence:0.93,
+        content:"来得及。包裹目前在苏州转运中心，到达杭州中转前都可以改址。我这边帮您把收货地址改为「杭州市滨江区江南大道 588 号」即可，改址后预计送达时间顺延 1 天（06-18）。需要我现在提交吗？",
+        kbId:"KB-207", kbTitle:"物流时效与改址规则", kbVersion:"v5",
+        risk:"", adopted:false, ignored:false }
+    },
+    { id:"c3", name:"小满", time:"31 分钟前", prev:"直播间送的小样，包裹里没有收到", channel:"京东", status:"待接", negative:true, unread:1, filter:"wait",
+      member:"普通会员", orders:"4 笔 · ¥203.40", refunds:"近 90 天 0 次", lastAfter:"—",
+      order:{ no:"JD20240615-3392", product:"薯片组合装 6 袋", amount:"¥63.80", created:"2024-06-15 20:10", status:"已签收 · 06-16 10:20",
+        nodes:[{t:"06-16 10:20",x:"已签收，家人代收"},{t:"06-16 08:12",x:"派送中"}] },
+      records:[],
+      timeline:[{type:"customer",time:"13:20",text:"直播间说下单送小样，包裹里没有"}, {type:"system",text:"检测到负向情绪，已加入待跟进队列 · 规则 QC-07"}],
+      suggestion:{ intent:"优惠 · 赠品未发", sentiment:"负向", confidence:0.72, content:"抱歉漏发了赠品。核实直播间活动规则后，我这边为您补发同款小样 1 份，预计 48 小时内发出，可以吗？", kbId:"KB-311", kbTitle:"直播间赠品补发规则", kbVersion:"v2", risk:"需核对活动场次与赠品库存", adopted:false, ignored:false }
+    },
+    { id:"c4", name:"甜度超标", time:"1 小时前", prev:"手撕肉脯辣度怎么样？6 岁能吃吗", channel:"抖音", status:"AI处理中", negative:false, unread:0, filter:"ai",
+      member:"普通会员", orders:"2 笔 · ¥88.60", refunds:"近 90 天 0 次", lastAfter:"—",
+      order:{ no:"SP20240610-2210", product:"手撕肉脯 200g ×2", amount:"¥45.60", created:"2024-06-10 12:30", status:"已签收 · 06-12",
+        nodes:[{t:"06-12 16:02",x:"已签收"}] },
+      records:[],
+      timeline:[{type:"customer",time:"12:40",text:"手撕肉脯辣度怎么样？6 岁能吃吗"}],
+      suggestion:{ intent:"商品 · 口味与适用人群", sentiment:"中性", confidence:0.88, content:"这款手撕肉脯为微辣（辣度 1/5），配料含酱油与白砂糖，未添加辣椒精。6 岁孩子可以少量尝试，但对大豆、小麦过敏的孩子不建议食用。需要我发您配料表吗？", kbId:"KB-176", kbTitle:"辣度等级与配料过敏源提示", kbVersion:"v1", risk:"", adopted:false, ignored:false }
+    },
+    { id:"c5", name:"悦悦妈", time:"1 小时前", prev:"薯片全碎了，退货还要我付运费？", channel:"天猫", status:"人工接单", negative:true, unread:0, filter:"agent",
+      member:"黄金会员", orders:"11 笔 · ¥1,120.00", refunds:"近 90 天 2 次", lastAfter:"2024-05-20 退货退款（包装破损）",
+      order:{ no:"TM20240614-7781", product:"原切薯片 70g×6", amount:"¥89.90", created:"2024-06-14 18:22", status:"已签收 · 06-15",
+        nodes:[{t:"06-15 13:40",x:"已签收"},{t:"06-15 09:10",x:"派送中"}] },
+      records:[{d:"2024-05-20",x:"退货退款：包装破损 · 客服 王敏"}],
+      timeline:[{type:"customer",time:"12:05",text:"薯片全碎了，退货还要我付运费？"}, {type:"system",text:"命中 T3（金额争议），已转人工 · 坐席 王敏"}],
+      suggestion:{ intent:"售后 · 品质异常", sentiment:"负向 · 愤怒", confidence:0.79, content:"非常抱歉。包装破损属于品质问题，退货运费由我方承担，不需要您支付。我这边为您提交退货退款 ¥89.90，并安排上门取件，可以吗？", kbId:"KB-142", kbTitle:"拆封食品不支持无理由退货说明", kbVersion:"v1", risk:"需确认是否已拆封及破损照片", adopted:false, ignored:false }
+    },
+    { id:"c6", name:"深夜吃瘦爱好者", time:"2 小时前", prev:"冻干草莓保质期还有多久？想囤货", channel:"抖音", status:"AI处理中", negative:false, unread:0, filter:"ai",
+      member:"普通会员", orders:"7 笔 · ¥356.20", refunds:"近 90 天 0 次", lastAfter:"—",
+      order:{ no:"SP20240613-4402", product:"冻干草莓 30g×3", amount:"¥32.80", created:"2024-06-13 22:14", status:"已签收 · 06-15",
+        nodes:[{t:"06-15 11:20",x:"已签收"}] },
+      records:[{d:"2024-06-10",x:"AI 解决：临期咨询（无人工介入）"}],
+      timeline:[{type:"customer",time:"11:30",text:"冻干草莓保质期还有多久？想囤货"}],
+      suggestion:{ intent:"商品 · 保质期与储存", sentiment:"中性", confidence:0.9, content:"这款冻干草莓保质期 12 个月，您收到的这批生产日期为 2024-05-28，建议在 2025-05-27 前食用；开封后请密封防潮，7 天内吃完口感最佳。囤 3 袋的话建议放阴凉处，不用冷藏。", kbId:"KB-104", kbTitle:"坚果类口感异常判定标准", kbVersion:"v3", risk:"", adopted:false, ignored:false }
+    }
+  ],
+  tickets:[
+    { id:"SH-2406-0181", customer:"柚子味的夏天", type:"仅退款", reason:"品质 · 口感异常", amount:159.80, ai:"建议通过 · 免寄回", wait:"1 小时 12 分", status:"待审核", owner:"王敏", order:"SP20240612-8871", source:"会话 c1 · 客服提报", created:"06-16 14:06",
+      trace:[{t:"06-16 14:02",x:"客户在会话中反馈问题，AI 识别为品质 · 口感异常"},{t:"06-16 14:03",x:"AI 判定命中 KB-104，输出建议：建议通过 · 免寄回"},{t:"06-16 14:06",x:"提交审核，等待客服主管处理（当前时效 1 小时 12 分）"}],
+      risk:"超出政策的减免需主管二次确认" },
+    { id:"SH-2406-0179", customer:"悦悦妈", type:"退货退款", reason:"品质 · 包装破损", amount:89.90, ai:"建议通过 · 需寄回", wait:"2 小时 4 分", status:"待审核", owner:"王敏", order:"TM20240614-7781", source:"会话 c5 · 客服提报", created:"06-16 13:14",
+      trace:[{t:"06-16 12:05",x:"客户反馈薯片破碎，情绪负向"},{t:"06-16 12:20",x:"AI 命中 KB-142，建议退货退款并承担运费"},{t:"06-16 13:14",x:"提交审核"}],
+      risk:"需确认是否已拆封，破损照片未上传" },
+    { id:"SH-2406-0176", customer:"阿哲要瘦到130", type:"仅退款", reason:"客户 · 拍错规格", amount:45.00, ai:"建议驳回 · 已发货", wait:"3 小时 26 分", status:"待审核", owner:"王敏", order:"SF20240616-1120", source:"会话 c2 · AI 自动建单", created:"06-16 11:52",
+      trace:[{t:"06-16 11:40",x:"客户申请退款，原因填写「拍错规格」"},{t:"06-16 11:45",x:"系统校验订单已发货，AI 建议驳回并引导换货"},{t:"06-16 11:52",x:"提交审核"}],
+      risk:"客户已发货，需说明拦截失败风险" },
+    { id:"SH-2406-0173", customer:"小满", type:"补发", reason:"赠品未发", amount:19.90, ai:"建议通过", wait:"4 小时 41 分", status:"待审核", owner:"王敏", order:"JD20240615-3392", source:"会话 c3 · 客服提报", created:"06-16 10:37",
+      trace:[{t:"06-16 10:20",x:"客户反馈赠品缺失"},{t:"06-16 10:32",x:"AI 命中 KB-311，建议补发"},{t:"06-16 10:37",x:"提交审核"}],
+      risk:"需核对直播间场次赠品库存" },
+    { id:"SH-2406-0171", customer:"甜度超标", type:"换货", reason:"商品 · 口味不符", amount:58.00, ai:"建议通过 · 需寄回", wait:"处理 6 小时", status:"处理中", owner:"售后组", order:"SP20240610-2210", source:"会话 c4 · 客服提报", created:"06-16 09:02",
+      trace:[{t:"06-16 08:40",x:"客户反馈口味与描述不符"},{t:"06-16 08:52",x:"AI 建议换货，需寄回"},{t:"06-16 09:02",x:"审核通过，进入处理中"}],
+      risk:"" },
+    { id:"SH-2406-0168", customer:"深夜吃瘦爱好者", type:"仅退款", reason:"商品 · 临期", amount:32.80, ai:"建议通过", wait:"处理 1 天", status:"处理中", owner:"售后组", order:"SP20240613-4402", source:"会话 c6 · AI 自动建单", created:"06-15 16:20",
+      trace:[{t:"06-15 16:02",x:"客户反馈收到临期商品"},{t:"06-15 16:10",x:"AI 命中 KB-098，建议全额退款"},{t:"06-15 16:20",x:"审核通过，进入处理中"}],
+      risk:"" },
+    { id:"SH-2406-0165", customer:"高校汽水", type:"退货退款", reason:"品质 · 漏气胀袋", amount:76.50, ai:"建议通过 · 免寄回", wait:"完成于 06-15", status:"已完成", owner:"售后组", order:"SP20240609-1180", source:"会话 c7 · 客服提报", created:"06-14 15:10",
+      trace:[{t:"06-14 14:50",x:"客户上传胀袋照片"},{t:"06-14 15:02",x:"AI 判定建议通过 · 免寄回"},{t:"06-15 10:20",x:"退款完成，工单关闭"}],
+      risk:"" },
+    { id:"SH-2406-0162", customer:"三只松鼠的下午茶", type:"仅退款", reason:"物流 · 超时未到", amount:68.00, ai:"建议通过 · 需核实", wait:"超时 5 小时", status:"超时", owner:"王敏", order:"JD20240612-9911", source:"会话 c8 · 客服提报", created:"06-16 08:30",
+      trace:[{t:"06-16 08:30",x:"客户申请仅退款，物流超时 48 小时"},{t:"06-16 09:10",x:"AI 建议核实物流后通过"},{t:"06-16 13:30",x:"超过 4 小时未审核，已自动升级主管"}],
+      risk:"已超 SLA，需主管介入并联系客户" }
+  ],
+  kb:{
+    total:128,
+    articles:[
+      { id:"KB-104", title:"坚果类口感异常判定标准", cat:"售后政策", ver:"v3", status:"已生效", hits:"218 次 / 7 天", owner:"品控 · 张岚", platforms:["抖音","天猫","京东"],
+        body:{def:"口感异常指坚果出现哈喇味、发苦、回软、油耗味等与保质期内正常风味不符的情况，判定依据为生产批次 + 客户描述 + 仓储记录三要素。", list:["客户描述「哈喇味 / 发苦」且提供生产批号：优先整单退款，商品无需寄回。","多袋同批次异常：同步品控，冻结同批次库存并抽检。","仅单袋异常且客户希望保留商品：可按单袋金额退款，补偿比例不超过 50%。"], forbid:"不得将口感异常归因为「客户储存不当」，除非有明确证据；不得承诺「绝对安全」。"},
+        qa:[] },
+      { id:"KB-118", title:"商品人群与适用人群说明", cat:"商品知识", ver:"v2", status:"已生效", hits:"164 次 / 7 天", owner:"运营 · 陈露", platforms:["抖音","天猫"],
+        body:{def:"统一各渠道的商品适用人群口径：儿童、孕妇、控糖人群的表述必须与配料表一致。", list:["3 岁以下婴幼儿不建议食用整粒坚果。","含糖商品需标注「建议控糖人群适量」。","过敏原（坚果、大豆、小麦）必须在描述中提示。"], forbid:"不得出现「孕妇专用」「儿童必吃」等绝对化或医疗化表述。"},
+        qa:[] },
+      { id:"KB-207", title:"物流时效与改址规则", cat:"物流规则", ver:"v5", status:"已生效", hits:"312 次 / 7 天", owner:"物流 · 周辰", platforms:["抖音","天猫","京东"],
+        body:{def:"物流时效以仓库出库时间 + 承运商标准时效计算，改址需在包裹到达目的地中转站前提交。", list:["未发货：可直接修改地址，时效不变。","已发货未到达目的地中转：可改址，时效顺延 1 天。","已到达派送网点：不支持改址，建议联系派件员。"], forbid:"不得承诺「一定当天到」或「保证不延误」。"},
+        qa:[] },
+      { id:"KB-311", title:"直播间赠品补发规则", cat:"售后政策", ver:"v2", status:"已生效", hits:"96 次 / 7 天", owner:"运营 · 陈露", platforms:["抖音","京东"],
+        body:{def:"直播间赠品以场次活动规则为准，需核对订单备注与活动名单。", list:["漏发且名单可查：直接补发，无需寄回。","名单不可查：先补偿等值优惠券，再人工核实。","同一用户 30 天内重复补发需主管确认。"], forbid:"不得承诺「赠品可折现」。"},
+        qa:[] },
+      { id:"KB-098", title:"临期商品处理规范", cat:"售后政策", ver:"v4", status:"待复核", hits:"87 次 / 7 天", owner:"李静", platforms:["抖音","天猫","京东"],
+        body:{def:"临期商品指剩余保质期不足总保质期 1/3 的商品，系统在商品详情页与下单页均有标注提示。", list:["已明确标注临期商品：不支持无理由退货，可按剩余保质期折价补偿，补偿比例 15%~40%。","未标注临期但客户收到临期商品：全额退款或换新，运费我方承担。","折价补偿需在会话中书面确认，并记录补偿比例与依据。"], forbid:"不得对临期商品承诺「7 天无理由退货」，与平台披露规则冲突。"},
+        qa:[
+          {d:"2024-06-14 16:20", c:"会话 c88213", x:"AI 引用 v3 旧文案，向客户承诺「临期商品 · 7 天无理由退货」，与 v4 政策冲突，客户已据此申请退款。"},
+          {d:"2024-06-15 10:05", c:"会话 c87940", x:"折价补偿比例表述为「一律 50%」，超出 15%~40% 区间。"}
+        ] },
+      { id:"KB-142", title:"拆封食品不支持无理由退货说明", cat:"售后政策", ver:"v1", status:"已生效", hits:"143 次 / 7 天", owner:"李静", platforms:["天猫","京东"],
+        body:{def:"依据平台规则，拆封的食品类商品不支持 7 天无理由退货，但品质问题除外。", list:["品质问题（破损、变质、异味）：正常受理退货退款，运费我方承担。","非品质问题且已拆封：引导协商补偿，不承诺退货。","未拆封：按平台规则执行 7 天无理由。"], forbid:"不得以「已拆封」为由拒绝品质问题售后。"},
+        qa:[] },
+      { id:"KB-233", title:"催件话术模板（物流超时）", cat:"话术模板", ver:"v2", status:"已生效", hits:"205 次 / 7 天", owner:"客服 · 王敏", platforms:["抖音","天猫","京东"],
+        body:{def:"用于物流超 48 小时未更新的催件场景，需先查最新轨迹再发送。", list:["标准话术：已为您加急催件，承运商反馈 24 小时内更新轨迹，如有异常我们会主动联系您。","超 72 小时：致歉 + 提供补偿方案（优惠券 / 补发）。","客户要求退款：按物流异常流程建单。"], forbid:"不得承诺具体到达时间，不得指责承运商。"},
+        qa:[] },
+      { id:"KB-176", title:"辣度等级与配料过敏源提示", cat:"商品知识", ver:"v1", status:"已生效", hits:"121 次 / 7 天", owner:"品控 · 张岚", platforms:["抖音","天猫","京东"],
+        body:{def:"辣度分 5 级（1 微辣 — 5 变态辣），以配料表与实际送检结果为准。", list:["微辣（1 级）：适合儿童少量尝试。","中辣（3 级）：不建议 6 岁以下儿童食用。","含大豆、小麦、芝麻，过敏人群慎用。"], forbid:"不得使用「绝对不辣」「儿童专属」等表述。"},
+        qa:[] }
+    ]
+  }
+};
+
+/* ==================== 状态 ==================== */
+const state = { page:"workbench", convId:"c1", ticketId:"SH-2406-0181", kbId:"KB-098", range:"7d", qFilter:"all", tkFilter:"all", kbFilter:"全部", kbQuery:"" };
+const clone = o => JSON.parse(JSON.stringify(o));
+let DATA = clone(MOCK);
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const fmt = n => "¥" + n.toFixed(2);
+
+/* ==================== 通用 ==================== */
+function toast(text, type){
+  const el = document.createElement("div");
+  el.className = "toast-item " + (type || "");
+  el.textContent = text;
+  $("#toast").appendChild(el);
+  setTimeout(()=>{ el.style.opacity = "0"; el.style.transition = "opacity .3s"; }, 2000);
+  setTimeout(()=>el.remove(), 2400);
+}
+function openModal(html){ $("#modal").innerHTML = html; $("#mask").classList.add("on"); }
+function closeModal(){ $("#mask").classList.remove("on"); }
+$("#mask").addEventListener("click", e => { if(e.target.id === "mask") closeModal(); });
+// 驳回/忽略理由快捷选择（统一委托，避免多次打开浮层后重复绑定）
+$("#modal").addEventListener("click", e => {
+  const r = e.target.closest("[data-r]");
+  if(r){
+    const ta = $("#modal textarea");
+    if(ta) ta.value = r.dataset.r;
+  }
+});
+
+const scrollPos = { chat:0 };
+function badge(text){
+  const map = {"待接":"b-wait","待审核":"b-wait","待复核":"b-wait","复核中":"b-gray","AI处理中":"b-ai","人工接单":"b-ai","处理中":"b-ai","已生效":"b-ai","已完成":"b-done","超时":"b-neg","负向":"b-neg","已转人工":"b-done","高优先级":"b-neg","待跟进":"b-wait","已采纳":"b-ai","已忽略":"b-done"};
+  return `<span class="badge ${map[text] || "b-gray"}">${text}</span>`;
+}
+
+/* ==================== 导航 ==================== */
+const PAGE_META = {
+  workbench:{ t:"客服工作台", m:"今日已接 42 单 · 平均首响 6.2s" },
+  tickets:{ t:"售后工单", m:"待审核 4 单 · 超时预警 1 单 · SLA 审核 4 小时" },
+  kb:{ t:"知识库", m:"128 条条目 · 1 条待复核 · 近 7 天命中 1,346 次" },
+  dashboard:{ t:"服务看板", m:"数据截至 2024-06-16 15:00 · 近 7 天" }
+};
+function go(page, opts){
+  if(!PAGE_META[page]) page = "workbench";
+  state.page = page;
+  location.hash = page;
+  $$(".nav-item").forEach(b => b.classList.toggle("on", b.dataset.page === page));
+  $$(".page").forEach(p => p.classList.toggle("on", p.id === "page-" + page));
+  $("#pageTitle").textContent = PAGE_META[page].t;
+  $("#pageMeta").textContent = PAGE_META[page].m;
+  if(page === "workbench") renderWorkbench();
+  if(page === "tickets") renderTickets();
+  if(page === "kb") renderKb();
+  if(page === "dashboard") renderDash();
+  $("#demoMenu").classList.remove("on");
+}
+$("#nav").addEventListener("click", e => {
+  const btn = e.target.closest(".nav-item");
+  if(btn) go(btn.dataset.page);
+});
+
+/* ==================== 工作台 ==================== */
+function convById(id){ return DATA.conversations.find(c => c.id === id) || DATA.conversations[0]; }
+function renderConvList(){
+  const f = state.qFilter;
+  const list = DATA.conversations.filter(c => f === "all" || c.filter === f);
+  $("#convList").innerHTML = list.length ? list.map(c => `
+    <div class="conv ${c.id === state.convId ? "on" : ""}" data-conv="${c.id}">
+      <div class="conv-top">
+        <div class="conv-name">${c.negative ? '<span class="neg-dot"></span>' : ""}${c.name}</div>
+        <div class="conv-time">${c.time}</div>
+      </div>
+      <div class="conv-prev">${c.prev}</div>
+      <div class="conv-tags">
+        <span class="chip">${c.channel}</span>
+        ${badge(c.status)}
+        ${c.negative ? badge("负向") : ""}
+        ${c.unread ? `<span class="conv-unread">${c.unread}</span>` : ""}
+      </div>
+    </div>`).join("") : `<div class="empty">该队列暂无会话</div>`;
+}
+function confClass(v){ return v >= 0.85 ? "conf-hi" : (v >= 0.6 ? "conf-mid" : "conf-low"); }
+function renderChat(){
+  const c = convById(state.convId);
+  const s = c.suggestion;
+  const msgs = c.timeline.map(m => {
+    if(m.type === "system") return `<div class="sys"><span>${m.text}</span></div>`;
+    if(m.type === "customer") return `<div class="msg"><div class="msg-label">客户 · ${m.time}</div><div class="bubble">${m.text}</div></div>`;
+    if(m.type === "agent") return `<div class="msg me"><div class="msg-label">客服 · 王敏 · ${m.time}</div><div class="bubble">${m.text}</div></div>`;
+    return `<div class="msg"><div class="msg-label">AI 自动回复 · 置信度 ${m.conf.toFixed(2)}</div><div class="bubble ai"><div class="ai-tag">✦ AI 生成 · 已核验知识库</div>${m.text}</div></div>`;
+  }).join("");
+
+  const sugHtml = s.adopted
+    ? `<div class="sug adopted"><div class="sug-hd"><span class="lab">已采纳</span><span class="sep">·</span><b>${s.intent}</b><span class="sep">·</span>依据 ${s.kbId} ${s.kbVersion}</div><div class="sug-body">${s.content}</div><div class="sug-note">✓ 已作为人工回复发送（可追溯至 ${s.kbId}）</div></div>`
+    : `<div class="sug ${s.ignored ? "ignored" : ""}">
+        <div class="sug-hd">
+          <span class="lab">意图</span><b>${s.intent}</b><span class="sep">|</span>
+          <span class="lab">情绪</span><b>${s.sentiment}</b><span class="sep">|</span>
+          <span class="lab">置信度</span><span class="${confClass(s.confidence)}">${s.confidence.toFixed(2)}</span>
+          ${s.ignored ? "　" + badge("已忽略") : ""}
+        </div>
+        <div class="sug-body">${s.content}</div>
+        <div class="sug-kb">依据 <a data-kb="${s.kbId}">${s.kbId} ${s.kbTitle} · ${s.kbVersion}</a></div>
+        ${s.risk ? `<div class="sug-risk">⚠ ${s.risk}</div>` : ""}
+        <div class="sug-acts">
+          <button class="btn btn-primary btn-sm" data-act="adopt" ${s.confidence < 0.6 ? "disabled" : ""}>${s.confidence < 0.6 ? "置信度过低，不可发送" : "采纳并发送"}</button>
+          <button class="btn btn-second btn-sm" data-act="edit">改写</button>
+          <button class="btn btn-text btn-sm" data-act="ignore">忽略</button>
+        </div>
+      </div>`;
+
+  $("#chatPanel").innerHTML = `
+    <div class="chat-hd">
+      <span class="who">${c.name}</span>${badge(c.status)}
+      <span class="meta">${c.channel} · 订单 ${c.order.no}</span>
+      <div class="acts">
+        <button class="btn btn-second btn-sm" data-act="transfer">转人工</button>
+        <button class="btn btn-second btn-sm" data-act="ticket">发起售后</button>
+        <button class="btn btn-second btn-sm" data-act="close">结束会话</button>
+      </div>
+    </div>
+    <div class="chat-bd" id="chatBd">${msgs}${sugHtml}</div>
+    <div class="composer">
+      <div class="quick">
+        <button data-q="查询物流：您的包裹当前在杭州中转站，预计 06-17 送达。">查询物流</button>
+        <button data-q="可以改地址，我帮您登记新地址，时效顺延 1 天。">修改地址</button>
+        <button data-q="非常抱歉影响体验，我为您申请了补偿，请查收。">补偿话术</button>
+        <button data-q="还有其他可以帮您的吗？祝您生活愉快。">结束语</button>
+      </div>
+      <div class="composer-row">
+        <textarea id="replyInput" placeholder="输入回复内容，Enter 发送，Shift + Enter 换行"></textarea>
+        <button class="btn btn-primary" data-act="send" style="height:56px;padding:0 18px">发送</button>
+      </div>
+      <div class="composer-foot">
+        <span class="hint">Enter 发送 · Shift + Enter 换行 · 回复将记录 AI 建议来源</span>
+        <span style="display:flex;gap:8px">
+          <button class="btn btn-second btn-sm" data-act="kbsearch">查知识库</button>
+          <button class="btn btn-primary btn-sm" data-act="ticket">发起售后处理</button>
+        </span>
+      </div>
+    </div>`;
+  $("#chatBd").scrollTop = 1e6;
+}
+function renderCust(){
+  const c = convById(state.convId);
+  $("#custSub").textContent = `${c.name} · ${c.channel}`;
+  $("#custPanel").innerHTML = `
+    <div class="section">
+      <div class="sec-title">客户档案</div>
+      <div class="field"><div class="k">昵称</div><div class="v">${c.name}</div></div>
+      <div class="field"><div class="k">会员等级</div><div class="v">${c.member}</div></div>
+      <div class="field"><div class="k">历史订单</div><div class="v">${c.orders}</div></div>
+      <div class="field"><div class="k">退款记录</div><div class="v">${c.refunds}</div></div>
+      <div class="field"><div class="k">最近售后</div><div class="v">${c.lastAfter}</div></div>
+    </div>
+    <div class="section">
+      <div class="sec-title">当前订单</div>
+      <div class="field"><div class="k">订单号</div><div class="v">${c.order.no}</div></div>
+      <div class="field"><div class="k">商品</div><div class="v">${c.order.product}</div></div>
+      <div class="field"><div class="k">订单金额</div><div class="v">${c.order.amount}</div></div>
+      <div class="field"><div class="k">下单时间</div><div class="v">${c.order.created}</div></div>
+      <div class="field"><div class="k">物流状态</div><div class="v">${c.order.status}</div></div>
+      <div class="tl" style="margin-top:6px">
+        ${c.order.nodes.map(n => `<div class="tl-item ${n.t.includes("06-16") ? "done" : ""}"><div class="tl-time">${n.t}</div><div class="tl-txt">${n.x}</div></div>`).join("")}
+      </div>
+    </div>
+    <div class="section">
+      <div class="sec-title">相关记录</div>
+      ${c.records.length ? c.records.map(r => `<div class="field"><div class="k" style="flex:0 0 78px">${r.d}</div><div class="v">${r.x}</div></div>`).join("") : `<div class="field"><div class="v" style="color:var(--text-3)">暂无历史售后记录</div></div>`}
+    </div>`;
+}
+function renderWorkbench(){ renderConvList(); renderChat(); renderCust(); }
+
+$("#qTabs").addEventListener("click", e => {
+  const b = e.target.closest(".q-tab"); if(!b) return;
+  $$("#qTabs .q-tab").forEach(x => x.classList.remove("on"));
+  b.classList.add("on"); state.qFilter = b.dataset.f; renderConvList();
+});
+$("#convList").addEventListener("click", e => {
+  const el = e.target.closest(".conv"); if(!el) return;
+  state.convId = el.dataset.conv;
+  const c = convById(state.convId); c.unread = 0;
+  renderWorkbench();
+});
+
+document.addEventListener("click", e => {
+  const act = e.target.closest("[data-act]");
+  if(act && act.closest("#chatPanel")) handleChatAct(act.dataset.act, act);
+  const kb = e.target.closest("[data-kb]");
+  if(kb){ state.kbId = kb.dataset.kb; go("kb"); }
+  const q = e.target.closest("[data-q]");
+  if(q){ const ta = $("#replyInput"); if(ta){ ta.value = q.dataset.q; ta.focus(); } }
+});
+
+function handleChatAct(act, btn){
+  const c = convById(state.convId);
+  const s = c.suggestion;
+  if(act === "adopt"){
+    btn.disabled = true; btn.textContent = "发送中…";
+    setTimeout(()=>{
+      s.adopted = true;
+      c.timeline.push({type:"agent", time:"14:07", text:s.content});
+      renderChat(); renderCust();
+      toast("已发送，并记录建议来源 " + s.kbId, "ok");
+      if(c.filter === "wait"){ c.filter = "ai"; c.status = "AI处理中"; renderConvList(); }
+    }, 320);
+  }
+  if(act === "ignore"){
+    openModal(`
+      <div class="modal-hd">忽略这条建议？</div>
+      <div class="modal-bd">忽略原因会进入提示词优化池，用于提升后续建议质量。</div>
+      <div class="modal-bd"><textarea id="ignoreReason" placeholder="选填：不准确 / 不合规 / 语气不符 / 信息缺失"></textarea>
+        <div class="reasons"><button data-r="答案与知识条目不匹配">答案与知识条目不匹配</button><button data-r="合规风险">合规风险</button><button data-r="语气不符">语气不符</button></div>
+      </div>
+      <div class="modal-ft"><button class="btn btn-second" onclick="closeModal()">取消</button><button class="btn btn-primary" id="ignoreOk">确认忽略</button></div>`);
+    $("#ignoreOk").onclick = () => {
+      s.ignored = true; closeModal(); renderChat(); toast("已记录忽略原因");
+    };
+  }
+  if(act === "edit"){
+    openModal(`
+      <div class="modal-hd">改写建议</div>
+      <div class="modal-bd">编辑后将作为人工回复发送，改写差异会写入优化池。</div>
+      <div class="modal-bd"><textarea id="editText">${s.content}</textarea></div>
+      <div class="modal-ft"><button class="btn btn-second" onclick="closeModal()">取消</button><button class="btn btn-primary" id="editOk">发送</button></div>`);
+    $("#editText").style.height = "120px";
+    $("#editOk").onclick = () => {
+      const val = $("#editText").value.trim() || s.content;
+      s.adopted = true; s.content = val;
+      c.timeline.push({type:"agent", time:"14:07", text:val});
+      closeModal(); renderChat(); toast("已改写并发送", "ok");
+    };
+  }
+  if(act === "send"){
+    const ta = $("#replyInput"); const val = ta.value.trim();
+    if(!val){ toast("请输入回复内容", "err"); return; }
+    c.timeline.push({type:"agent", time:"14:08", text:val});
+    ta.value = ""; renderChat(); toast("已发送", "ok");
+  }
+  if(act === "transfer"){
+    openModal(`
+      <div class="modal-hd">转人工</div>
+      <div class="modal-bd">转接时会把订单、意图、情绪与已尝试动作一并交接，客户无需重复描述。</div>
+      <div class="modal-bd">
+        <div class="field"><div class="k">命中规则</div><div class="v">T1 用户主动要求转人工</div></div>
+        <div class="field"><div class="k">交接字段</div><div class="v">8 项（会话 / 客户 / 订单 / 意图 / 情绪 / 已尝试动作 / 命中知识 / 建议草稿）</div></div>
+        <div class="field"><div class="k">预计等待</div><div class="v">约 2 分钟 · 当前排队 3 人</div></div>
+      </div>
+      <div class="modal-ft"><button class="btn btn-second" onclick="closeModal()">取消</button><button class="btn btn-primary" id="trOk">确认转接并建单</button></div>`);
+    $("#trOk").onclick = () => {
+      c.status = "人工接单"; c.filter = "agent";
+      c.timeline.push({type:"system", text:"已转人工 · 命中规则 T1，交接包已生成，排队第 3 位"});
+      closeModal(); renderWorkbench(); toast("已转人工，交接包已生成", "ok");
+    };
+  }
+  if(act === "ticket"){
+    createTicket(c);
+  }
+  if(act === "close"){
+    openModal(`
+      <div class="modal-hd">结束会话</div>
+      <div class="modal-bd">结束前请确认问题已解决。未解决将进入「待跟进」，不会自动闭环。</div>
+      <div class="modal-ft"><button class="btn btn-second" onclick="closeModal()">取消</button><button class="btn btn-primary" id="closeOk">确认结束</button></div>`);
+    $("#closeOk").onclick = () => {
+      c.status = "已闭环"; c.filter = "done";
+      c.timeline.push({type:"system", text:"会话已结束 · 标记为已解决，触发满意度评价"});
+      closeModal(); renderChat(); renderConvList(); toast("会话已结束", "ok");
+    };
+  }
+  if(act === "kbsearch"){
+    state.kbQuery = ""; go("kb"); toast("已打开知识库，可搜索条目");
+  }
+}
+
+function createTicket(c){
+  const id = "SH-2406-0182";
+  if(DATA.tickets.some(t => t.id === id)){ go("tickets"); toast("该会话已建单，已跳转工单页"); return; }
+  DATA.tickets.unshift({
+    id, customer:c.name, type:"仅退款", reason:"品质 · 口感异常", amount:159.80,
+    ai:"建议通过 · 待核验", wait:"刚刚", status:"待审核", owner:"王敏", order:c.order.no,
+    source:"会话 " + c.id + " · 客服提报", created:"06-16 15:12",
+    trace:[{t:"06-16 15:12",x:"由坐席在工作台发起，已带入会话上下文"},{t:"06-16 15:12",x:"AI 判定命中 KB-104，建议通过 · 免寄回"},{t:"06-16 15:12",x:"等待主管审核"}],
+    risk:"超出政策的减免需主管二次确认"
+  });
+  state.ticketId = id; go("tickets"); toast("已创建工单 " + id, "ok");
+}
+
+/* ==================== 工单 ==================== */
+function ticketById(id){ return DATA.tickets.find(t => t.id === id) || DATA.tickets[0]; }
+function renderTkList(){
+  const f = state.tkFilter;
+  const list = DATA.tickets.filter(t => f === "all" || t.status === f);
+  $("#tkList").innerHTML = list.length ? list.map(t => {
+    const over = t.status === "超时" || parseInt(t.wait) >= 4 || t.wait.includes("超时");
+    return `<div class="tk-card ${t.id === state.ticketId ? "on" : ""} ${over ? "over" : ""}" data-tk="${t.id}">
+      <div class="tk-card-top"><span class="tk-id">${t.id}</span>${badge(t.status)}<span class="tk-wait ${over ? "hot" : ""}">${t.wait}</span></div>
+      <div class="tk-card-mid"><b>${t.customer}</b> · ${t.type} · ${t.reason}</div>
+      <div class="tk-card-bot"><span class="tk-amt">${fmt(t.amount)}</span><span class="tk-ai ${t.ai.includes("驳回") ? "wait" : ""}">AI：${t.ai}</span></div>
+    </div>`;
+  }).join("") : `<div class="empty">该状态暂无工单</div>`;
+}
+function renderTkDetail(){
+  const t = ticketById(state.ticketId);
+  const over = t.status === "超时";
+  $("#tkDetail").innerHTML = `
+    <div class="detail-hd">
+      <div style="display:flex;align-items:flex-start;gap:10px">
+        <div><h2>${t.id}</h2><div class="sub">${t.customer} · 订单 ${t.order} · 负责人 ${t.owner}</div></div>
+        <div style="margin-left:auto">${badge(t.status)}</div>
+      </div>
+    </div>
+    ${over ? `<div class="alert" style="margin-top:12px">已超时 5 小时 · 已自动升级主管，请在今日内处理并记录原因</div>` : ""}
+    <div class="panel-bd">
+      <div class="section">
+        <div class="sec-title">工单信息</div>
+        <div class="field"><div class="k">售后类型</div><div class="v">${t.type}</div></div>
+        <div class="field"><div class="k">售后原因</div><div class="v">${t.reason}</div></div>
+        <div class="field"><div class="k">涉及金额</div><div class="v" style="font-weight:600">${fmt(t.amount)}</div></div>
+        <div class="field"><div class="k">触发来源</div><div class="v"><a href="javascript:void(0)" data-src="${t.source}" style="color:var(--primary)">${t.source}</a></div></div>
+        <div class="field"><div class="k">提交时间</div><div class="v">${t.created}</div></div>
+      </div>
+      <div class="section">
+        <div class="sec-title">AI 判定</div>
+        <div class="ai-box">
+          <div class="t">${t.ai}</div>
+          <div class="d">命中知识条目 ${t.id === "SH-2406-0179" ? "KB-142" : (t.id === "SH-2406-0176" ? "KB-207" : "KB-104")}，判定依据已写入工单记录，可追溯。</div>
+          ${t.risk ? `<div class="ai-risk">风险提示：${t.risk}</div>` : ""}
+        </div>
+      </div>
+      <div class="section">
+        <div class="sec-title">处理轨迹<span class="r">全链路可审计</span></div>
+        <div class="tl">
+          ${t.trace.map((x, i) => `<div class="tl-item ${i === t.trace.length - 1 ? (over ? "warn" : "done") : "done"}"><div class="tl-time">${x.t}</div><div class="tl-txt">${x.x}</div></div>`).join("")}
+        </div>
+      </div>
+    </div>
+    <div class="detail-foot">
+      <button class="btn btn-second" data-tkact="reject">驳回并说明</button>
+      <button class="btn btn-primary" data-tkact="approve">通过并退款</button>
+    </div>`;
+}
+function renderTickets(){
+  const wait = DATA.tickets.filter(t => t.status === "待审核").length;
+  const doing = DATA.tickets.filter(t => t.status === "处理中").length;
+  const over = DATA.tickets.filter(t => t.status === "超时").length;
+  $("#stWait").textContent = wait; $("#stDoing").textContent = doing; $("#stOver").textContent = over;
+  renderTkList(); renderTkDetail();
+}
+$("#tkTabs").addEventListener("click", e => {
+  const b = e.target.closest(".tab"); if(!b) return;
+  $$("#tkTabs .tab").forEach(x => x.classList.remove("on"));
+  b.classList.add("on"); state.tkFilter = b.dataset.f; renderTkList();
+});
+$("#tkList").addEventListener("click", e => {
+  const el = e.target.closest(".tk-card"); if(!el) return;
+  state.ticketId = el.dataset.tk; renderTkList(); renderTkDetail();
+});
+$("#tkDetail").addEventListener("click", e => {
+  const b = e.target.closest("[data-tkact]");
+  if(b) handleTk(b.dataset.tkact);
+  const src = e.target.closest("[data-src]");
+  if(src){ go("workbench"); toast("已定位来源会话 c1"); }
+});
+function handleTk(act){
+  const t = ticketById(state.ticketId);
+  if(act === "approve"){
+    if(t.status === "已完成"){ toast("该工单已完结", "err"); return; }
+    openModal(`
+      <div class="modal-hd">通过并退款</div>
+      <div class="modal-bd">确认对 <b>${t.customer}</b> 的工单 ${t.id} 执行退款：</div>
+      <div class="modal-bd"><span class="amt">${fmt(t.amount)}</span><div style="margin-top:6px;font-size:11.5px;color:var(--text-3)">退款将原路退回，预计 2 小时内到账；操作会写入审计日志。</div></div>
+      <div class="modal-ft"><button class="btn btn-second" onclick="closeModal()">取消</button><button class="btn btn-primary" id="apOk">确认退款</button></div>`);
+    $("#apOk").onclick = () => {
+      t.status = "处理中"; t.wait = "处理 0 分钟";
+      t.trace.push({t:"06-16 15:13", x:"主管审核通过，退款已发起（操作人：李静）"});
+      closeModal(); renderTickets(); toast("已通过，退款将在 2 小时内发起", "ok");
+    };
+  }
+  if(act === "reject"){
+    openModal(`
+      <div class="modal-hd">驳回并说明</div>
+      <div class="modal-bd">驳回理由必填，会同步给客户并记录在工单轨迹中。</div>
+      <div class="modal-bd">
+        <textarea id="rejReason" placeholder="请填写驳回理由"></textarea>
+        <div class="reasons">
+          <button data-r="材料不足，请补充商品破损照片与批次号">材料不足，请补充破损照片</button>
+          <button data-r="已发货无法拦截，建议改为换货">已发货，建议换货</button>
+          <button data-r="超出当前售后政策范围，需主管复核">超出政策范围</button>
+        </div>
+      </div>
+      <div class="modal-ft"><button class="btn btn-second" onclick="closeModal()">取消</button><button class="btn btn-primary" id="rejOk">确认驳回</button></div>`);
+    $("#rejOk").onclick = () => {
+      const v = $("#rejReason").value.trim();
+      if(!v){ toast("请填写驳回理由", "err"); return; }
+      t.status = "待审核"; t.wait = "已驳回";
+      t.trace.push({t:"06-16 15:13", x:"主管驳回并说明：" + v});
+      closeModal(); renderTickets(); toast("已驳回并通知客户", "ok");
+    };
+  }
+}
+
+/* ==================== 知识库 ==================== */
+function kbById(id){ return DATA.kb.articles.find(a => a.id === id) || DATA.kb.articles[0]; }
+function renderKbList(){
+  const q = state.kbQuery.trim();
+  const list = DATA.kb.articles.filter(a =>
+    (state.kbFilter === "全部" || a.cat === state.kbFilter) &&
+    (!q || (a.title + a.id + a.body.def).includes(q))
+  );
+  $("#kbList").innerHTML = list.length ? list.map(a => `
+    <div class="kb-item ${a.id === state.kbId ? "on" : ""}" data-kbid="${a.id}">
+      <div class="kb-item-top"><span class="kb-code">${a.id}</span>${badge(a.status)}</div>
+      <div class="kb-title">${a.title}</div>
+      <div class="kb-bot"><span class="chip">${a.cat}</span><span>${a.ver}</span><span class="kb-hits">${a.hits}</span></div>
+    </div>`).join("") : `<div class="empty">没有匹配的条目<br/><span style="font-size:11px">可到「知识补录池」提交缺口</span></div>`;
+}
+function renderKbDoc(){
+  const a = kbById(state.kbId);
+  $("#kbDoc").innerHTML = `
+    <div class="kb-doc">
+      <div class="kb-doc-hd">
+        <div>
+          <h2>${a.title}</h2>
+          <div class="kb-doc-meta">${a.id} · ${a.cat} · ${a.ver} · 负责人 ${a.owner} · 更新于 2024-06-14</div>
+        </div>
+        <div class="acts">
+          ${badge(a.status)}
+          ${a.status === "待复核" ? `<button class="btn btn-primary btn-sm" data-kbact="review">复核通过并生效</button>` : ""}
+        </div>
+      </div>
+      <div class="doc-sec"><h3>定义</h3><p contenteditable="true">${a.body.def}</p></div>
+      <div class="doc-sec"><h3>处理方式</h3><ul>${a.body.list.map(x => `<li contenteditable="true">${x}</li>`).join("")}</ul></div>
+      <div class="doc-sec"><h3>禁止表述</h3><div class="forbidden">${a.body.forbid}</div></div>
+      <div class="note">正文可编辑（演示）｜修改保存后会触发 24 小时内生效的复核流程，期间 AI 引用该条目的回复会自动标记为需人工确认。</div>
+    </div>`;
+}
+function renderKbSide(){
+  const a = kbById(state.kbId);
+  $("#qaCount").textContent = a.qa.length ? `${a.qa.length} 条待处理` : "暂无问题";
+  $("#kbSide").innerHTML = `
+    <div class="section">
+      <div class="sec-title">质检发现的问题<span class="r">${a.qa.length} 条</span></div>
+      ${a.qa.length ? a.qa.map(q => `<div class="qa-item" data-qa="${q.c}"><div class="qa-date">${q.d} · ${q.c}</div><div class="qa-txt">${q.x}</div></div>`).join("") : `<div style="font-size:11.5px;color:var(--text-3);padding:4px 0">该条目近 30 天无质检问题，引用与政策一致。</div>`}
+    </div>
+    <div class="section">
+      <div class="sec-title">属性</div>
+      <div class="field"><div class="k">适用平台</div><div class="v" style="display:flex;gap:4px;flex-wrap:wrap">${a.platforms.map(p => `<span class="chip">${p}</span>`).join("")}</div></div>
+      <div class="field"><div class="k">负责人</div><div class="v">${a.owner}</div></div>
+      <div class="field"><div class="k">近 7 天命中</div><div class="v">${a.hits}</div></div>
+      <div class="field"><div class="k">正文可编辑</div><div class="v">是（演示）</div></div>
+    </div>
+    <div class="section">
+      <button class="btn btn-primary" style="width:100%" data-kbact="save">保存并提交复核</button>
+      <button class="btn btn-second" style="width:100%;margin-top:8px" data-kbact="history">查看历史版本</button>
+    </div>`;
+}
+function renderKb(){
+  renderKbList(); renderKbDoc(); renderKbSide();
+  $("#kbSearch").value = state.kbQuery;
+}
+$("#kbTabs").addEventListener("click", e => {
+  const b = e.target.closest(".tab"); if(!b) return;
+  $$("#kbTabs .tab").forEach(x => x.classList.remove("on"));
+  b.classList.add("on"); state.kbFilter = b.dataset.f; renderKbList();
+});
+$("#kbSearch").addEventListener("input", e => { state.kbQuery = e.target.value; renderKbList(); });
+$("#kbList").addEventListener("click", e => {
+  const el = e.target.closest(".kb-item"); if(!el) return;
+  state.kbId = el.dataset.kbid; renderKbList(); renderKbDoc(); renderKbSide();
+});
+$("#kbDoc").addEventListener("click", e => {
+  const b = e.target.closest("[data-kbact]"); if(b) handleKb(b.dataset.kbact);
+});
+$("#kbSide").addEventListener("click", e => {
+  const b = e.target.closest("[data-kbact]"); if(b) handleKb(b.dataset.kbact);
+  const q = e.target.closest("[data-qa]");
+  if(q){ go("workbench"); toast("已定位质检关联会话 " + q.dataset.qa); }
+});
+function handleKb(act){
+  const a = kbById(state.kbId);
+  if(act === "save" || act === "review"){
+    a.status = "复核中";
+    const badgeEls = $$("#nav .nav-item");
+    badgeEls.forEach(b => { if(b.dataset.page === "kb"){ const n = b.querySelector(".nav-badge"); if(n) n.textContent = "0"; } });
+    renderKbList(); renderKbDoc(); renderKbSide();
+    toast(act === "review" ? "已复核通过，条目已生效（演示）" : "已提交复核，24 小时内生效", "ok");
+    if(act === "review"){ a.status = "已生效"; a.ver = "v5"; renderKbList(); renderKbDoc(); }
+  }
+  if(act === "history"){
+    openModal(`
+      <div class="modal-hd">历史版本 · ${a.id}</div>
+      <div class="modal-bd">
+        <div class="field"><div class="k">v4 · 06-14</div><div class="v">补充「未标注临期」情形，禁止「7 天无理由」表述</div></div>
+        <div class="field"><div class="k">v3 · 05-20</div><div class="v">折价比例由「一律 50%」改为 15%~40%（旧版，存在冲突）</div></div>
+        <div class="field"><div class="k">v2 · 04-02</div><div class="v">增加平台披露提示</div></div>
+        <div class="field"><div class="k">v1 · 03-11</div><div class="v">首次发布</div></div>
+      </div>
+      <div class="modal-ft"><button class="btn btn-second" onclick="closeModal()">关闭</button></div>`);
+  }
+}
+
+/* ==================== 看板 ==================== */
+function renderKpis(){
+  const k = DATA.kpiSets[state.range];
+  const cards = [
+    { lab:"会话量", val:k.conversations.toLocaleString(), delta:`+5.6% 较上周期`, cls:"up", tip:"周期内新建的会话总数，含各渠道" },
+    { lab:"AI 独立解决率", val:k.aiResolveRate.toFixed(1), unit:"%", delta:`${k.aiDelta > 0 ? "+" : ""}${k.aiDelta.toFixed(1)}pp · 目标 75%`, cls:k.aiDelta >= 0 ? "up" : "down", tip:"会话在无人工介入下关闭的比例（分子：ai_resolved=true 的会话；分母：关闭会话数）" },
+    { lab:"转人工率", val:k.handoffRate.toFixed(1), unit:"%", delta:`${k.handoffDelta.toFixed(1)}pp 较上周期`, cls:"up", tip:"触发转人工的会话占比，同一会话多次转人工只计 1 次" },
+    { lab:"首次响应中位", val:k.firstReplyMedian.toFixed(1), unit:"s", delta:"达标 · 承诺 ≤10s", cls:"flat", tip:"客户首条消息到首条回复的中位耗时" },
+    { lab:"满意度 CSAT", val:k.csat.toFixed(2), unit:"/ 5", delta:`+${k.csatDelta.toFixed(2)} · ${k.csatSamples.toLocaleString()} 份评价`, cls:"up", tip:"平台回传的满意度评价均值，样本量见副说明" },
+    { lab:"负向情绪待跟进", val:k.negativeOpen, unit:"", delta:"需处理 · 其中 18 条高优先级", cls:"down", tip:"识别为负向情绪且未闭环的会话，需回访确认或主管关闭" }
+  ];
+  $("#kpis").innerHTML = cards.map(c => `
+    <div class="kpi">
+      <div class="info" data-tip="${c.tip}">i</div>
+      <div class="lab">${c.lab}</div>
+      <div class="val">${c.val}${c.unit ? `<small>${c.unit}</small>` : ""}</div>
+      <div class="delta ${c.cls}">${c.delta}</div>
+    </div>`).join("");
+}
+function renderTrend(){
+  const arr = DATA.trend[state.range];
+  const max = 80, min = 60;
+  const h = v => ((v - min) / (max - min) * 100).toFixed(1);
+  $("#trendSub").textContent = (state.range === "7d" ? "近 7 天" : state.range === "30d" ? "近 30 天（按周）" : "今日（按小时）") + " · 单位 %";
+  $("#trendChart").innerHTML = `<div class="target" style="bottom:${h(75)}%"><span>目标 75%</span></div>` +
+    arr.map((d, i) => `<div class="col ${i === arr.length - 1 ? "cur" : ""}" title="${d.d} · ${d.v}%"><div class="v">${d.v}</div><div class="bar" style="height:${h(d.v)}%"></div></div>`).join("");
+  $("#trendX").innerHTML = arr.map(d => `<span>${d.d}</span>`).join("");
+}
+function renderIntents(){
+  const max = Math.max(...DATA.intents.map(i => i[1]));
+  $("#intents").innerHTML = DATA.intents.map(([n, v], i) => `
+    <div class="ibar">
+      <div class="ibar-top"><span>${n}</span><span class="n">${v.toFixed(1)}%</span></div>
+      <div class="itrack"><div class="ifill ${i > 2 ? "soft" : ""}" style="width:${(v / max * 100).toFixed(1)}%"></div></div>
+    </div>`).join("");
+}
+function renderLists(){
+  $("#negList").innerHTML = DATA.negativeQueue.map(n => `
+    <div class="list-row" data-neg="${n.c}">
+      <div class="lr-main"><div class="lr-t">${n.c}</div><div class="lr-s">${n.s}</div></div>
+      <div class="lr-r">${badge(n.lv)}<div style="font-size:10px;color:var(--text-3);margin-top:3px">${n.t}</div></div>
+    </div>`).join("");
+  $("#pendList").innerHTML = DATA.pendingAudit.map(p => `
+    <div class="list-row" data-pend="${p.id}">
+      <div class="lr-main"><div class="lr-t">${p.id} · ${p.c}</div><div class="lr-s">${p.r}</div></div>
+      <div class="lr-r"><span class="tk-amt">${fmt(p.a)}</span><div style="font-size:10px;color:${p.t.includes("4 小时") ? "var(--danger)" : "var(--text-3)"};margin-top:3px">${p.t}</div></div>
+    </div>`).join("");
+}
+function renderDash(){ renderKpis(); renderTrend(); renderIntents(); renderLists(); }
+$("#seg").addEventListener("click", e => {
+  const b = e.target.closest("button"); if(!b) return;
+  $$("#seg button").forEach(x => x.classList.remove("on")); b.classList.add("on");
+  state.range = b.dataset.r; renderDash();
+});
+$("#negList").addEventListener("click", e => {
+  const el = e.target.closest("[data-neg]"); if(!el) return;
+  const c = DATA.conversations.find(x => x.name === el.dataset.neg);
+  if(c){ state.convId = c.id; go("workbench"); toast("已打开会话：" + c.name); }
+  else toast("该会话已闭环，仅保留记录");
+});
+$("#pendList").addEventListener("click", e => {
+  const el = e.target.closest("[data-pend]"); if(!el) return;
+  state.ticketId = el.dataset.pend; go("tickets"); toast("已定位工单 " + el.dataset.pend);
+});
+
+/* ==================== 演示控制 ==================== */
+$("#demoBtn").addEventListener("click", e => {
+  e.stopPropagation(); $("#demoMenu").classList.toggle("on");
+});
+document.addEventListener("click", e => {
+  if(!e.target.closest("#demoMenu") && !e.target.closest("#demoBtn")) $("#demoMenu").classList.remove("on");
+});
+$("#demoMenu").addEventListener("click", e => {
+  const b = e.target.closest("button"); if(!b) return;
+  const act = b.dataset.act;
+  if(act === "reset"){
+    DATA = clone(MOCK); Object.assign(state, { convId:"c1", ticketId:"SH-2406-0181", kbId:"KB-098", range:"7d", qFilter:"all", tkFilter:"all", kbFilter:"全部", kbQuery:"" });
+    $$("#nav .nav-item").forEach(n => { if(n.dataset.page === "kb"){ const bd = n.querySelector(".nav-badge"); if(bd) bd.textContent = "1"; } });
+    renderWorkbench(); renderTickets(); renderKb(); renderDash(); toast("演示数据已重置");
+  }
+  if(act === "low"){
+    const c = convById(state.convId);
+    c.suggestion.confidence = c.suggestion.confidence < 0.6 ? 0.86 : 0.48;
+    c.suggestion.risk = c.suggestion.confidence < 0.6 ? "置信度低于 0.60：按规则不得直接发送，需转人工或人工撰写" : "超出政策的减免需主管二次确认";
+    go("workbench"); toast(c.suggestion.confidence < 0.6 ? "已切换为低置信度（禁用发送）" : "已恢复高置信度");
+  }
+  if(act === "offline"){
+    DATA.agent.online = !DATA.agent.online;
+    $("#onlineTxt").textContent = DATA.agent.online ? "在线 · 已接 3" : "离线 · 排队 5 人";
+    toast(DATA.agent.online ? "坐席已上线" : "坐席已离线：新会话将进入排队并提示预计等待");
+  }
+  $("#demoMenu").classList.remove("on");
+});
+
+/* ==================== 启动 ==================== */
+(function init(){
+  const h = (location.hash || "").replace("#", "");
+  go(PAGE_META[h] ? h : "workbench");
+})();
+window.addEventListener("hashchange", () => {
+  const h = location.hash.replace("#", "");
+  if(PAGE_META[h] && h !== state.page) go(h);
+});
+</script>
+</body>
+</html>

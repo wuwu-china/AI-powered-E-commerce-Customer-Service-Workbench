@@ -1,0 +1,8 @@
+const fs=require('node:fs')
+const path=require('node:path')
+const read=file=>fs.readFileSync(path.join(__dirname,file),'utf8')
+const css=read('app.css').replace(/(atlas|products)\.png/g,file=>'data:image/png;base64,'+fs.readFileSync(path.join(__dirname,file)).toString('base64'))
+const html=read('index.html')
+  .replace(/<script src="([^"?]+)(?:\?[^"]*)?"><\/script>/g,(_,name)=>'<script>\n'+read(name)+'\n</script>')
+  .replace(/<link rel="stylesheet" href="app.css[^"]*">/,()=>'<style>'+css+'</style>')
+fs.writeFileSync(path.join(__dirname,'../拾味时尚客服-v3.html'),html+'\n<!--'+read('lucide-LICENSE.txt')+'-->')
