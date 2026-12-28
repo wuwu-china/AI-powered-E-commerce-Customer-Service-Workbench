@@ -130,6 +130,6 @@ function makeSeed(){
       suggestion:{intent,kb:kbNo(k),confidence:[8,15].includes(k)?.48:.92,gap:policies[k-1][1]},activity:i===1?[88,10]:i===2?[32,23,2]:null}
   })
   const samples=cs.slice(0,15).map((c,i)=>({id:i+1,cid:c.id,kb:c.suggestion.kb,source:c.suggestion.kb+' v1',status:'待分析',snapshot:c.prev,intent:c.suggestion.intent,confidence:c.suggestion.confidence,time:'06-16',note:'历史拦截样本，未发送。请核对「'+policies[c.k-1][0]+'」。',kind:['政策冲突','商品数据错误','措辞不当'][i%3],original:['不用寄回，马上换发。','这个身高一定穿 S。','所有 14 寸电脑都能放下。','推荐超预算的整套。','明天肯定补货。','已改色，无需查仓库。','直接原价退差。','一定是洗涤不当。','无需核实接口。','色差一律拒退。','按吊牌价全退。','只能再换一次。','未验收就能换新。','运费全部自理。','仓库拒收无法复核。'][i]}))
-  return {cs,products,docs,samples,ts:[],role:'客服坐席',online:true,time:0,seq:301,log:[],fail:false,autoMode:true}
+  return {cs,products,docs,samples,ts:[],role:'客服坐席',online:true,time:0,seq:301,log:[],fail:false,autoMode:true,autoReply:true}
 }
 const SEED=makeSeed()

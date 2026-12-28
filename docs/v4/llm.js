@@ -189,14 +189,23 @@ function queueLLM() {
   llmSuggest(c, sig).then(res => {
     if (c.llmPending !== sig) return
     delete c.llmPending
+    if (res && !res.blocked && typeof canAutoReply === 'function' && canAutoReply(c, res)) {
+      autoSendReply(c, res)
+      if (typeof save === 'function') save()
+      if (typeof ui !== 'undefined' && ui.cid === c.id && ui.page === 'desk' && typeof render === 'function') render()
+      if (typeof toast === 'function' && typeof document !== 'undefined' && document.querySelector && document.querySelector('#toast')) toast('AI 已自动接待并回复 ' + c.name)
+      return
+    }
     c.llm = res?.blocked
       ? { sig, error: res.reason || '未通过发送前规则校验', blocked: true, retries: res.retries || 0, model: res.model || '', latency: res.latency || 0, at: Date.now() }
       : res
+    if (c.status === 'AI 接待') c.status = '待接待'
     if (typeof save === 'function') save()
     if (typeof ui !== 'undefined' && ui.cid === c.id && ui.page === 'desk' && typeof render === 'function') render()
   }).catch(err => {
     if (c.llmPending !== sig) return
     delete c.llmPending; c.llm = { sig, error: String(err?.message || err) }
+    if (c.status === 'AI 接待') c.status = '待接待'
     if (typeof save === 'function') save()
     if (typeof ui !== 'undefined' && ui.cid === c.id && ui.page === 'desk' && typeof render === 'function') render()
   })

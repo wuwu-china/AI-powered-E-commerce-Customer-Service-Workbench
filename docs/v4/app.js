@@ -14,7 +14,7 @@ function render(){
   const selection=editor&&[editor.selectionStart,editor.selectionEnd]
   const focus=document.activeElement
   const body=views[ui.page]()
-  const nums={desk:db.cs.filter(c=>c.status==='待接待').length,tickets:db.ts.filter(reviewing).length,kb:db.docs.filter(d=>d.review).length,quality:db.samples.filter(x=>x.status!=='已解决').length}
+  const nums={desk:db.cs.filter(c=>displayStatus(c)==='待接待').length,tickets:db.ts.filter(reviewing).length,kb:db.docs.filter(d=>d.review).length,quality:db.samples.filter(x=>x.status!=='已解决').length}
   app.innerHTML=`<nav aria-label="主导航"><div class="brand" title="格外">${'<svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a4 4 0 1 1 6 3.45L16 15v2L3 24q-1 2 1 2h24q2 0 1-2L16 17"/></svg>'}</div>
     ${Object.entries(pages).map(([id,[label,ic]])=>btn('page',`${icon(ic,22)}${label}${nums[id]?`<i>${nums[id]}</i>`:''}`,id===ui.page?'navOn':'','',id,id===ui.page?'aria-current="page"':'')).join('')}
     <div class="grow"></div>${tool('activity','操作记录','History')}${tool('demo','演示控制','Settings2')}</nav>

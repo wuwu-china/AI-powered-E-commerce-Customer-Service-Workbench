@@ -11,14 +11,14 @@ function check(name,run){
     const changeSize=(c=conv('c1'),idx=2)=>requestTicket(c,'换货',1,product(1).variants[idx].sku,'腰围偏小','未洗，有吊牌')
     db.autoMode=false;
     ;(${run})()
-  `,{assert,structuredClone,document:{querySelector:()=>null}}))
+  `,{assert,structuredClone,document:{querySelector:()=>null},localStorage:{getItem:()=>null,setItem(){},removeItem(){}}}))
 }
 function checkAsync(name,run){
   test(name,()=>vm.runInNewContext(script+`
     const approve=(t,op='通过')=>assert.equal(advanceTicket(t,op,'凭证'+t.id),'')
     db.autoMode=false;
     ;(${run})()
-  `,{assert,structuredClone,document:{querySelector:()=>null}}))
+  `,{assert,structuredClone,document:{querySelector:()=>null},localStorage:{getItem:()=>null,setItem(){},removeItem(){}}}))
 }
 check('20 款、128 个唯一 SKU、24 人、48 笔历史成交、20 笔当前订单、18 单、30 条知识、15 个样本',()=>{
   assert.deepEqual([db.products.length,new Set(db.products.flatMap(p=>p.variants.map(v=>v.sku))).size,db.cs.length,new Set(db.cs.flatMap(c=>c.records.map(r=>r.no))).size,db.cs.filter(c=>!c.pre).length,db.ts.length,db.docs.length,db.samples.length].join(), '20,128,24,48,20,18,30,15')
@@ -340,4 +340,53 @@ test('云端代理生产模式：同源静态页、健康检查、跨站拒绝�
   assert.equal((await same()).status,503)
   assert.equal((await same()).status,503)
   const limited=await same();assert.equal(limited.status,429);assert.match((await limited.json()).error,/频繁/)
+})
+check('AI 自动接待分流：预检通过的低风险售前直接回复并可自动结案，其余保留人工确认',()=>{
+  db.autoReply=true;db.online=true;llmState.online=true;llmCfg.enabled=true
+  const c2=conv('c2')
+  assert.equal(displayStatus(c2),'AI 接待');assert.match(statusTag(c2),/AI 接待/)
+  const res={sig:llmSig(c2),reply:'按您净胸围 88cm 和 10cm 松量，建议先比较 M 码（成衣胸围 98cm），可以再对照常穿 T 恤的平铺胸围。',intent:'尺码推荐',missing:'松量待确认',evidence:'KB-102',next:'确认松量',handoff:'无需接管',model:'mock',latency:100,usage:{total_tokens:100},retries:0,at:1}
+  assert.equal(canAutoReply(c2,res),true)
+  autoSendReply(c2,res)
+  assert.equal(c2.status,'AI 接待');assert.equal(c2.owner,'');assert.equal(c2.used,true);assert.equal(c2.unread,0)
+  const last=lastMessage(c2)
+  assert.equal(last.type,'ai');assert.match(last.source,/AI 自动回复 · DeepSeek mock · KB-102/);assert.match(last.text,/M 码/)
+  assert.ok(c2.lastAuto&&c2.lastAuto.sig===llmSig(c2));assert.equal(displayStatus(c2),'AI 接待');assert.equal(llmFor(c2),null)
+  const html=assistantCard(c2)
+  assert.match(html,/AI 自动接待/);assert.match(html,/已自动回复/);assert.match(html,/规则预检通过/);assert.doesNotMatch(html,/插入回复/)
+  const msg='好的，问题解决了，谢谢',ana=analyzeIncoming(c2,msg)
+  assert.deepEqual(applyIncoming(c2,{msg,custom:true,i:0,rating:5,analysis:ana}),{settled:true,closedNow:true})
+  assert.equal(c2.status,'已关闭');assert.equal(c2.rating,5);assert.equal(c2.outcome,'客户确认解决')
+  const c1=conv('c1');assert.equal(canAutoReply(c1,{...res,sig:llmSig(c1)}),false)
+  const c3=conv('c3');assert.equal(canAutoReply(c3,res),true)
+  c3.incoming={intent:'退货退款',switch:true};assert.equal(canAutoReply(c3,res),false);c3.incoming=null
+  c3.owner='王敏';assert.equal(canAutoReply(c3,res),false);c3.owner=''
+  c3.draft='人工正在写';assert.equal(canAutoReply(c3,res),false);c3.draft=''
+  c3.low=true;assert.equal(canAutoReply(c3,res),false);c3.low=false
+  assert.equal(canAutoReply(c3,{...res,handoff:'需人工核实尺码'}),false)
+  const c4=conv('c4');c4.handoff='需人工核实';assert.equal(canAutoReply(c4,res),false);delete c4.handoff
+  const c5=conv('c5');assert.equal(canAutoReply(c5,{...res,reply:'已为您登记到货提醒，有货会通知您。'}),false)
+  db.autoReply=false;assert.equal(canAutoReply(c3,res),false);assert.equal(displayStatus(c3),'待接待');db.autoReply=true
+  llmState.online=false;assert.equal(displayStatus(c4),'待接待');assert.match(statusTag(c4),/待人工确认/)
+  llmState.online=true
+})
+checkAsync('队列联动：售前低风险会话自动回复并显示 AI 自动接待，售后会话保留人工确认建议',async()=>{
+  db.autoReply=true;db.online=true;llmState.online=true;llmCfg.enabled=true
+  ui.page='desk';ui.cid='c3'
+  llmRequest=async()=>({ok:true,model:'mock-flash',latency:20,usage:{total_tokens:50},content:JSON.stringify({intent:'容量核验',reply:'这款托特包内袋净尺寸 34 × 25 × 3 cm，对比带壳设备 32 × 23 × 2 cm，三边都留有余量。',evidence:'KB-103',next:'确认开口和边角',handoff:'无需接管'})})
+  queueLLM()
+  for(let i=0;i<30&&!conv('c3').lastAuto;i++)await Promise.resolve()
+  const c3=conv('c3')
+  assert.ok(c3.lastAuto);assert.equal(c3.status,'AI 接待');assert.equal(displayStatus(c3),'AI 接待');assert.equal(lastMessage(c3).type,'ai');assert.match(lastMessage(c3).source,/AI 自动回复 · DeepSeek mock-flash · KB-103/);assert.equal(c3.used,true)
+  assert.match(assistantCard(c3),/已自动回复/);assert.doesNotMatch(assistantCard(c3),/插入回复/)
+  ui.cid='c1'
+  llmRequest=async()=>({ok:true,model:'mock-flash',latency:20,usage:{total_tokens:50},content:JSON.stringify({intent:'换货换码',reply:'可以帮您申请换码，请确认只试穿过、未洗涤，并保留吊牌。',evidence:'KB-101',next:'核对库存',handoff:'无需接管'})})
+  queueLLM()
+  for(let i=0;i<30&&!conv('c1').llm;i++)await Promise.resolve()
+  const c1=conv('c1')
+  assert.ok(c1.llm&&!c1.llm.blocked);assert.equal(c1.status,'待接待');assert.equal(displayStatus(c1),'待接待');assert.equal(lastMessage(c1).type,'customer');assert.equal(c1.lastAuto,undefined)
+  assert.match(assistantCard(c1),/DeepSeek 已生成/);assert.match(assistantCard(c1),/插入回复/)
+  db.autoReply=false;ui.cid='c4'
+  queueLLM();for(let i=0;i<30&&!conv('c4').llm;i++)await Promise.resolve()
+  const c4=conv('c4');assert.ok(c4.llm);assert.equal(c4.lastAuto,undefined);assert.equal(lastMessage(c4).type,'customer');assert.equal(displayStatus(c4),'待接待')
 })

@@ -110,6 +110,8 @@ header{min-height:68px;flex:none;padding:13px var(--pad);border-bottom:1px solid
 .system{margin:10px auto;padding:2px 10px;max-width:96%;overflow-wrap:anywhere}
 .copilot{margin:10px var(--pad) 12px;border-radius:12px;padding:11px 15px 13px;border:1px solid #bcded3;background:#eff9f5;color:#223e38;overflow:auto;max-height:34vh;flex:none}
 .copilot b,.fold,.copilot .link{display:inline-flex;align-items:center;gap:6px;color:#106853}
+.copilot.autoSent{background:#e8f6f0;border-color:#8fc8b7}
+.copilot .autoNote{font-size:11px;color:#3f6b60}
 .copilot .tool{color:#52786f;padding:4px}.copilot p{margin:6px 0 9px;line-height:1.7}
 .copilot .link{font-size:12px;padding-left:0}
 .traceGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:7px}
@@ -132,7 +134,7 @@ header{min-height:68px;flex:none;padding:13px var(--pad);border-bottom:1px solid
 @media(max-width:1130px){.traceGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .assistAction{border:1px solid #9ecabd;padding:6px 10px;color:#076950;background:#fff}.assistAction:hover{background:#e2f4ee;border-color:#81b6a7}
 .fold,.locked{padding:12px}.composer{background:white;border:1px solid #ceddd7;border-radius:12px;margin:0 var(--pad) 16px;padding:9px 14px 12px;box-shadow:0 2px 6px #143e3306}
-.shortcuts{gap:14px}.shortcuts button{font-size:12px;padding:5px 1px}
+.shortcuts{gap:14px}.shortcuts button{font-size:12px;padding:5px 1px}.shortcuts [data-act="customerEvent"]{color:var(--accent);background:var(--selected);border-radius:999px;padding:4px 10px;font-weight:600}
 #reply{resize:none;padding:8px 0;border:0;display:block;outline:none;height:clamp(60px,9vh,132px)}
 .composer:focus-within{border-color:#4c9e89;box-shadow:0 0 0 3px #16806712}
 .sendbar .primary{padding:8px 20px}.sendbar .link{color:#516963;font-size:12px}
@@ -168,8 +170,7 @@ header{min-height:68px;flex:none;padding:13px var(--pad);border-bottom:1px solid
 .workload h3{color:var(--ink)}.workload b{color:var(--accent)}
 .chat .controls [data-act="end"]{border:1px solid var(--line);padding:7px 9px}
 #toast:not(:empty){word-break:break-word}
-@media(max-width:1230px){.shortcuts [data-act="customerEvent"]{font-size:0;gap:0}}
-@media(max-width:640px){.chat .controls [data-act="end"]{padding:6px 4px}.shortcuts [data-act="customerEvent"]{font-size:0!important;gap:0}.row.shortcuts{gap:6px!important}}
+@media(max-width:640px){.chat .controls [data-act="end"]{padding:6px 4px}.shortcuts [data-act="customerEvent"]{font-size:0!important;gap:0;padding:5px 8px}.row.shortcuts{gap:6px!important}}
 @media(max-width:365px){.chat header h2{font-size:12px!important}.shortcuts [data-act="note"]{display:none}}
 
 .split{grid-template-columns:clamp(300px,26vw,380px) minmax(0,1fr)}

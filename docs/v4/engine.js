@@ -93,6 +93,7 @@ function syncTicket(t,note,actor=who()){
   eventLine(c,text);log(text)
 }
 const autoMode=()=>db.autoMode!==false
+const aiAutoReply=()=>db.autoReply!==false
 const autoRef=t=>'AUTO-'+(t.id.split('-')[1]||'')+'-'+({待取件:'PK',退回在途:'IN',待验收:'QC',维修中:'RP',待出库:'OUT',待签收:'SG',待退款:'RF',待核实:'DL'}[t.status]||'OK')
 function autoDrive(t){
   if(!autoMode())return ''

@@ -104,8 +104,9 @@ register({
     ${field('业务时间','06-16 '+clock())}<div class="row">${btn('advance','推进 5 分钟','','Timer','5')}${btn('advance','推进 30 分钟','','Timer','30')}${btn('advance','推进 2 小时','','Timer','120')}</div>
     ${ui.page==='desk'&&conv(ui.cid)?btn('customerEvent','模拟客户消息','','MessageSquare',ui.cid):''}
     ${check('auto','确定性规则自动办理：非资金工单自动审批、履约并通知；资金类只保留主管审批',db.autoMode!==false?'checked':'')}
+    ${check('autoReply','AI 自动接待低风险售前咨询：DeepSeek 回复通过事实注入与发送前预检后直接回复；售后、资金、投诉与低置信度仍转人工确认',aiAutoReply()?'checked':'')}
     ${check('fail','下一次发送、审批、履约或保存模拟失败')}
-    <div class="row">${btn('low','切换当前会话置信度','','Gauge')}${btn('reset','重置演示','danger','RotateCcw')}</div>`,'保存设置',()=>{db.fail=$('#fail').checked;db.autoMode=$('#auto').checked;finish(db.autoMode?'已启用规则自动办理':'已切换为逐步人工演练')}),
+    <div class="row">${btn('low','切换当前会话置信度','','Gauge')}${btn('reset','重置演示','danger','RotateCcw')}</div>`,'保存设置',()=>{db.fail=$('#fail').checked;db.autoMode=$('#auto').checked;const replyOn=$('#autoReply').checked,wasOn=aiAutoReply();db.autoReply=replyOn;if(!replyOn){for(const c of db.cs)if(c.status==='AI 接待'&&!autoActive(c))c.status='待接待'}else if(!wasOn){for(const c of db.cs)if(autoReplyCandidate(c)){c.status='AI 接待';delete c.llm;delete c.llmPending}}finish(replyOn?(db.autoMode?'已启用规则自动办理与 AI 自动接待':'已启用 AI 自动接待'):'已关闭 AI 自动接待，回到建议确认模式')}),
   resetNow:()=>{dialog.close();try{localStorage.removeItem(key)}catch{};history.replaceState(null,'','#desk/c1');location.reload()},
   reset:()=>confirmStep('重置本地演示？','将丢弃此版本中的草稿、审批和知识改动，其他版本演示不受影响。','确认重置',()=>{db=fresh();Object.assign(ui,{queue:'全部',oldest:false,filter:'全部',cat:'全部',sample:'全部',task:'全部',range:'7d',qs:'',ks:'',ts:'',pid:1,ps:'',dept:'全部',kid:'KB-101',tid:'',sid:1});for(const k of Object.keys(positions))delete positions[k];navigate('desk','c1',true);toast('已重置本地演示')}),
   low:()=>{

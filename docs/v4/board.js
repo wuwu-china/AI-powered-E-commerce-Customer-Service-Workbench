@@ -32,14 +32,14 @@ function retailStats(){
     <h4>按 SKU（有申请）</h4>${skuRows.map(x=>`<div class="drill"><span class="truncate" title="${esc(x.name+' · '+x.label)}">${esc(x.name)} · ${esc(x.label)}</span><meter min="0" max="${x.orders}" value="${x.apps}"></meter><small>${x.apps}/${x.orders} 单</small></div>`).join('')||'<small>暂无申请记录</small>'}
     <h4>按原因</h4>${reasonRows.map(([r,n])=>`<div class="drill"><span class="truncate" title="${esc(r)}">${esc(r)}</span><meter min="0" max="${reasonRows[0][1]}" value="${n}"></meter><small>${n} 单</small></div>`).join('')||'<small>暂无申请记录</small>'}</div></div>`
 }
-const taskTypes=['待接待','审批超时','即将超时','待回访','待履约','待审核','到货提醒','待通知','待接手','履约异常','负向跟进','待补证']
+const taskTypes=['待人工确认','审批超时','即将超时','待回访','待履约','待审核','到货提醒','待通知','待接手','履约异常','负向跟进','待补证']
 function tasks(){
   expireTickets()
   let items=[]
   for(const c of db.cs){
     const add=(type,reason,due=Infinity,act='conversation')=>items.push({type,reason,due,act,id:c.id,name:c.name,owner:c.owner||'未指派',group:'',next:''})
-    if(c.status==='待接待'&&!c.arrived)add('待接待',c.prev)
-    if(c.negative&&!closed(c)&&c.status!=='待接待'&&!c.transfer&&!c.follow)add('负向跟进',c.prev)
+    if(displayStatus(c)==='待接待'&&!c.arrived)add('待人工确认',c.prev)
+    if(c.negative&&!closed(c)&&displayStatus(c)!=='待接待'&&!c.transfer&&!c.follow)add('负向跟进',c.prev)
     if(c.transfer)add('待接手','等待 '+c.transfer.to,c.transfer.due-db.time)
     if(c.follow!=null)add('待回访',c.outcome,c.follow-db.time)
     if((c.converted||c.k===6)&&['待出库','运输中'].includes(c.order.status)&&!closed(c)&&!related(c).some(openTicket))add('待履约',c.order.no+' · '+c.order.status)

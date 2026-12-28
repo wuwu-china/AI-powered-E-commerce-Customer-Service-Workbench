@@ -30,7 +30,7 @@ function applyIncoming(c,{msg,custom=false,i=0,rating=5,analysis}){
   analysis=analysis||analyzeIncoming(c,msg)
   if(!analysis.by)analysis.by='规则'
   const wasClosed=closed(c),settled=incomingSettled(analysis,custom,i,msg)
-  if(settled&&(lastMessage(c)?.type!=='agent'||pendingService(c)))return {error:'请先回复客户，完成在办服务并发送通知。'}
+  if(settled&&(!['agent','ai'].includes(lastMessage(c)?.type)||pendingService(c)))return {error:'请先回复客户，完成在办服务并发送通知。'}
   if(wasClosed){delete c.rating;c.reopened=(c.reopened||0)+1;eventLine(c,'客户再次来访 · 已重开')}
   if(settled)c.rating=Number(rating)||5;else delete c.rating
   c.timeline.push({type:'customer',time:clock(),text:msg+(settled?' · 评价 '+c.rating+' 星':'')})
@@ -89,6 +89,21 @@ function analyzeIncoming(c,text){
 
 const queues=['全部','待接待','AI 接待','人工接待']
 const lastMessage=c=>c.timeline.findLast(m=>m.type!=='system')
+const autoActive=c=>!!(c&&c.lastAuto&&typeof llmSig==='function'&&c.lastAuto.sig===llmSig(c))
+function autoReplyCandidate(c){
+  if(!c||!c.pre||closed(c)||c.transfer||c.owner||c.confirmed||c.handoff||c.negative||c.followup)return false
+  const allowed=AUTO_REPLY_INTENTS[c.k]
+  if(!allowed||lastMessage(c)?.type!=='customer')return false
+  if(c.incoming&&(c.incoming.switch||c.incoming.handoff||(c.incoming.intent&&!allowed.includes(c.incoming.intent))))return false
+  return true
+}
+function displayStatus(c){
+  if(c.status!=='AI 接待')return c.status
+  if(autoActive(c))return 'AI 接待'
+  const canRun=aiAutoReply()&&db.online&&typeof llmAvailable==='function'&&llmAvailable()
+  return canRun&&autoReplyCandidate(c)?'AI 接待':'待接待'
+}
+const queueLabel=q=>q==='待接待'?'待人工确认':q
 function messageMinutes(c){
   const [day,hour,min]=/^(?:\+(\d+)天 )?(\d+):(\d+)$/.exec(lastMessage(c)?.time)?.slice(1)||[]
   return Number(day||0)*1440+Number(hour||0)*60+Number(min||0)
@@ -107,12 +122,12 @@ function updatePreview(c){
   if(preview)preview.innerHTML=previewText(c)
 }
 function conversationList(){
-  const filtered=db.cs.filter(c=>(ui.queue==='全部'?!closed(c):ui.queue==='风险会话'?c.negative&&!closed(c):ui.queue===c.status)&&[c.name,c.channel,c.order.no,product(c.pid).name,c.suggestion.intent,selected(c).sku,c.prev,lastMessage(c)?.text].join(' ').toLowerCase().includes(ui.qs.trim().toLowerCase())).sort(queueOrder)
+  const filtered=db.cs.filter(c=>(ui.queue==='全部'?!closed(c):ui.queue==='风险会话'?c.negative&&!closed(c):ui.queue===displayStatus(c))&&[c.name,c.channel,c.order.no,product(c.pid).name,c.suggestion.intent,selected(c).sku,c.prev,lastMessage(c)?.text].join(' ').toLowerCase().includes(ui.qs.trim().toLowerCase())).sort(queueOrder)
   if(!filtered.some(c=>c.id===ui.cid))Object.assign(ui,{cid:filtered[0]?.id||'',side:'客户资料',panel:false,lookupText:''})
   return `<aside class="queue listSide">
     <div class="listTop"><div class="row"><h2>会话列表</h2>${badge(filtered.length)}<span class="grow"></span>${btn('sortQueue',ui.oldest?'久候优先':'最新优先','plain sortQueue','ChevronsUpDown','','title="切换最新消息与等待最久的未回复会话" aria-pressed="'+!!ui.oldest+'"')}${tool('queueFilter','更多筛选','ListFilter')}</div>
     ${search('qs','搜索客户、订单或商品')}</div>
-    <div class="tabs qtabs">${queues.map((q,i)=>btn('queue',q+(i===1?' '+db.cs.filter(c=>c.status===q).length:''),ui.queue===q?'active':'','',q)).join('')}</div>
+    <div class="tabs qtabs">${queues.map((q,i)=>btn('queue',queueLabel(q)+(i>0?' '+db.cs.filter(c=>displayStatus(c)===q).length:''),ui.queue===q?'active':'','',q)).join('')}</div>
     ${queues.includes(ui.queue)?'':btn('queue',ui.queue+' ×','soft','', '全部')}
     <div class="scroll" id="queue">${filtered.map(c=>`<button class="conv ${c.id===ui.cid?'selected':''}" data-act="choose" data-id="${c.id}">
       <span class="portrait">${pic(c.avatar,40)}<i class="channel ${c.channel}">${c.channel[0]}</i></span>
@@ -122,7 +137,8 @@ function conversationList(){
     <div class="footnote">${icon('CircleCheck',14)} ${filtered.length} 条会话${ui.queue==='全部'?'进行中':''} · ${btn('queue','已关闭 '+db.cs.filter(closed).length,'link','','已关闭')}</div></aside>`
 }
 function statusTag(c){
-  return badge(c.status,({'待接待':'amber','AI 接待':'sage','人工接待':'green','待接手':'amber','待跟进':'pending'})[c.status])
+  const s=displayStatus(c)
+  return badge(s==='待接待'?'待人工确认':s,({'待接待':'amber','AI 接待':'sage','人工接待':'green','待接手':'amber','待跟进':'pending'})[s])
 }
 function findSources(c){
   const term=ui.lookupText.trim().toLowerCase()
@@ -186,6 +202,28 @@ function timeline(c){
 }
 const score=c=>c.low?0.48:c.suggestion.confidence
 const answer=c=>c.followup||(typeof llmFor==='function'&&llmFor(c)?.reply)||recommendation(c)
+const AUTO_REPLY_INTENTS={2:['尺码推荐'],3:['容量核验'],4:['搭配推荐'],5:['到货提醒']}
+function canAutoReply(c,res){
+  if(!aiAutoReply()||!db.online||typeof llmAvailable!=='function'||!llmAvailable())return false
+  if(!autoReplyCandidate(c)||c.draft||c.status==='人工接待')return false
+  if(!res||res.blocked||!res.reply)return false
+  if(res.handoff&&res.handoff!=='无需接管')return false
+  if(score(c)<.6)return false
+  const d=doc(c.suggestion.kb)
+  if(!d||d.ver!==(c.checkedVer||'v1'))return false
+  if(/(?:已经|已)(?:为您|帮您)?(?:下单|付款|登记|预留|锁定|锁库|改色|发货|退款|补发|换货|取消)/.test(res.reply))return false
+  return !llmReplyIssue(res.reply,llmFacts(c))
+}
+function autoSendReply(c,res){
+  const evidence=res.evidence||c.suggestion.kb,model=res.model||(typeof llmCfg!=='undefined'?llmCfg.model:''),source=`AI 自动回复 · DeepSeek ${model} · ${evidence}`
+  c.timeline.push({type:'system',text:'AI 自动接待 · 低风险售前咨询 · 规则预检通过，已直接回复顾客',time:clock()})
+  c.timeline.push({type:'ai',time:clock(),text:res.reply,source})
+  c.updated=db.time;c.prev=res.reply;c.used=true;c.hidden=false;c.unread=0;c.confirmed=false;c.negative=false;delete c.handoff;delete c.followup;delete c.aiSnapshot;delete c.from
+  c.status='AI 接待';c.owner=''
+  delete c.llm;delete c.llmPending
+  c.lastAuto={sig:llmSig(c),reply:res.reply,intent:res.intent||c.suggestion.intent,missing:res.missing||'—',evidence,next:res.next||'—',handoff:res.handoff||'无需接管',model,latency:res.latency||0,usage:res.usage||null,retries:res.retries||0,at:res.at||Date.now(),source}
+  log(`${c.name} · AI 自动回复 · DeepSeek ${model} · ${evidence}`)
+}
 function aiTrace(c){
   const s=c.suggestion,d=doc(s.kb),low=score(c)<.6,stale=d&&d.ver!==(c.checkedVer||'v1')
   const llm=typeof llmFor==='function'?llmFor(c):null
@@ -221,6 +259,11 @@ function assistantCard(c){
   const waiting=typeof llmWaiting==='function'&&llmWaiting(c)
   const failed=!llm&&c.llm?.error&&typeof llmSig==='function'&&c.llm.sig===llmSig(c)
   const blocked=failed&&c.llm.blocked
+  const auto=autoActive(c)?c.lastAuto:null
+  if(auto&&!c.hidden)return `<section class="copilot autoSent"><div class="row"><b>${icon('Sparkles',17)} AI 自动接待</b>${badge('已自动回复','green')}<span class="grow"></span>${tool('feedback','反馈问题','ThumbsDown')}</div>
+    <div class="traceGrid">${[['意图',auto.intent],['缺项 / 已核实',auto.missing||'—'],['依据',auto.evidence],['下一步',auto.next||'—'],['接管判断',auto.handoff||'无需接管']].map(([k,v],i)=>`<div class="${i===4&&v!=='无需接管'?'warn':''}"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
+    <div class="llmMeta">${icon('Sparkles',13)} DeepSeek ${esc(auto.model||'')} · ${auto.latency||0} ms${auto.usage?.total_tokens?` · ${auto.usage.total_tokens} tokens`:''}${auto.retries?` · 规则预检自动重试 ${auto.retries} 次`:''} · 规则预检通过 · 已直接回复顾客</div>
+    <div class="row cite">${btn('evidence',`${d.id} · ${d.title} ${d.ver}`,'link','BookOpen')}<span class="grow"></span><span class="autoNote">低风险售前咨询 · 可随时点顶部「接管会话」转人工</span></div></section>`
   if(c.hidden||c.used)return `<div class="fold">${icon('Sparkles')} ${c.hidden?'建议已收起':'本轮建议已处理'} ${btn('restore','查看建议','link')}</div>`
   return `<section class="copilot"><div class="row"><b>${icon('Sparkles',17)} AI 回复建议</b>${llm?badge('DeepSeek 已生成','green'):waiting?badge('DeepSeek 生成中…','sage'):badge(low?'低置信度':`置信度 ${score(c).toFixed(2)}`,low?'red':'sage')}<span class="grow"></span>${tool('feedback','反馈问题','ThumbsDown')}${tool('fold','收起建议','ChevronDown')}</div>
     <div class="traceGrid">${[['意图',trace.intent],['缺项 / 已核实',trace.missing],['依据',trace.evidence],['下一步',trace.next],['接管判断',trace.handoff]].map(([k,v],i)=>`<div class="${i===4&&v!=='无需接管'?'warn':''}"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
@@ -243,7 +286,7 @@ function chat(c){
     ${!pm()&&!frozen&&risk?`<div class="alert ${c.outdated?'':c.confirmed?'good':c.negative||score(c)<.6?'':'info'}">${icon(c.outdated||c.negative?'ShieldAlert':'ShieldCheck')}<span class="grow">${esc(risk)}</span>${caseAction(c)}${c.pre||c.k===6&&!c.changed&&c.order.status==='待出库'?commerceAction(c):''}</div>`:''}
     <div class="messages scroll" id="messages"><div class="date">会话记录</div>${timeline(c)}</div>
     ${pm()?'<div class="locked">产品经理只读视图 · 切换客服身份后可接待</div>':frozen?`<div class="locked">${esc(c.transfer?'等待 '+c.transfer.to+' 接手 · '+clock(c.transfer.due-db.time)+' 前响应':c.outcome||'已关闭 · 仅可查看')}</div>`:`${assistantCard(c)}
-    <div class="composer"><div class="row shortcuts">${c.pre?btn('specs','查规格','plain','PackageCheck',c.pid):btn('logistics','查物流','plain','Truck',c.id)}${btn('macros','快捷回复','plain','Zap')}${btn('lookup','查知识','plain','BookOpen')}${btn('note','备注','plain','NotebookPen')}${btn('customerEvent','模拟来信','plain push','MessageSquare',c.id,'title="模拟来信" aria-label="模拟来信"')} </div>
+    <div class="composer"><div class="row shortcuts">${c.pre?btn('specs','查规格','plain','PackageCheck',c.pid):btn('logistics','查物流','plain','Truck',c.id)}${btn('macros','快捷回复','plain','Zap')}${btn('lookup','查知识','plain','BookOpen')}${btn('note','备注','plain','NotebookPen')}${btn('customerEvent','模拟来信','plain sim','MessageSquare',c.id,'title="模拟来信：以顾客身份发送自定义消息" aria-label="模拟来信"')} </div>
     <textarea id="reply" aria-label="回复客户" placeholder="输入回复内容…">${esc(c.draft)}</textarea>
     <div class="row sendbar">${btn('preview','发送前检查','link','ShieldCheck')}<small class="push">Enter 发送，Shift + Enter 换行</small>${btn('send','发送','primary','SendHorizontal')}</div></div>`}
     </main>`
@@ -269,7 +312,7 @@ function take(c,person=who()){
 }
 function addSample(c,kind,note,final=''){
   const s=c.suggestion
-  db.samples.unshift({id:db.samples.length+1,cid:c.id,kb:s.kb,kind,snapshot:c.timeline.filter(m=>m.type==='customer').at(-1)?.text,intent:s.intent,confidence:score(c),original:answer(c),source:`${s.kb||'人工接待'} ${doc(s.kb)?.ver||''}`,note,final,status:'待分析',time:clock()})
+  db.samples.unshift({id:db.samples.length+1,cid:c.id,kb:s.kb,kind,snapshot:c.timeline.filter(m=>m.type==='customer').at(-1)?.text,intent:s.intent,confidence:score(c),original:autoActive(c)?c.lastAuto.reply:answer(c),source:`${s.kb||'人工接待'} ${doc(s.kb)?.ver||''}`,note,final,status:'待分析',time:clock()})
 }
 function guard(c,v){
   if(closed(c)||c.transfer)return '当前会话无法发送。'
