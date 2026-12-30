@@ -3,6 +3,11 @@
   "version": "4.0.0",
   "private": true,
   "description": "AI-first customer service workbench for fashion e-commerce with risk-tiered autonomy, deterministic rule engine and DeepSeek guardrails.",
+  "homepage": "https://gewai-ai-customer-service.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wuwu-china/AI-powered-E-commerce-Customer-Service-Workbench.git"
+  },
   "scripts": {
     "build": "node scripts/vercel-build.cjs",
     "test": "node docs/v4/regression.test.cjs"

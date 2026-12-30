@@ -3,6 +3,11 @@
 > **AI 首轮全接待 + 按动作风险分级授权的 AI 客服工作台。**  
 > 所有顾客来信先由 AI 安抚、识别与答复：售前低风险和只读物流/进度查询由 DeepSeek 基于业务事实直接回复；退货退款、价保、投诉、验收异常等需要拍板或担责的场景由 AI 先首响、给出已核实信息，再自动转交主管或售后组。确定性规则引擎负责库存、工单、审批、履约与结案，所有 AI 回复都有知识依据、接管判断和发送前预检。
 
+### [在线演示 Live Demo](https://gewai-ai-customer-service.vercel.app) · [GitHub 仓库](https://github.com/wuwu-china/AI-powered-E-commerce-Customer-Service-Workbench)
+
+> 在线演示部署在 Vercel，**不配置大模型 API Key**，默认展示冻结基线、本地规则回退与完整业务闭环，不会产生模型调用费用。
+
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel-black)](https://gewai-ai-customer-service.vercel.app)
 ![tests](https://img.shields.io/badge/tests-43%20passed-brightgreen)
 ![DeepSeek](https://img.shields.io/badge/LLM-DeepSeek-4D6BFE)
 ![demo](https://img.shields.io/badge/demo-zero--token%20baseline-2F6B4F)
@@ -119,6 +124,10 @@ flowchart LR
 
 ## 快速开始
 
+### 在线体验
+
+直接打开 Vercel 演示地址：[https://gewai-ai-customer-service.vercel.app](https://gewai-ai-customer-service.vercel.app)
+
 ### 方式一：离线单文件演示
 
 直接双击打开：
@@ -193,7 +202,7 @@ npx vercel --prod
 
 完整步骤见 [docs/v4/DEPLOY.md](docs/v4/DEPLOY.md)。支持两种部署方式：
 
-- **Vercel**：使用仓库根目录 `vercel.json` 自动构建 `dist/index.html`，`api/health.js` 与 `api/chat.js` 提供同源健康检查和 DeepSeek 代理；不配置 Key 时自动展示冻结基线与规则兜底，配置 Vercel 环境变量 `DEEPSEEK_API_KEY` 后即可启用真实模型；
+- **Vercel**：已部署在线演示 [https://gewai-ai-customer-service.vercel.app](https://gewai-ai-customer-service.vercel.app)；使用仓库根目录 `vercel.json` 自动构建 `dist/index.html`，`api/health.js` 与 `api/chat.js` 提供同源健康检查和 DeepSeek 代理；不配置 Key 时自动展示冻结基线与规则兜底，配置 Vercel 环境变量 `DEEPSEEK_API_KEY` 后即可启用真实模型；
 - **Docker 单容器**：同时提供静态页与同源 DeepSeek 代理（`/`、`/api/chat`、`/api/health`）；
 - 仅需上传 `Dockerfile`、`.dockerignore`、`deepseek-proxy.cjs`、单文件 HTML 四个文件；
 - 生产模式 `NODE_ENV=production`：仅同源访问、每 IP 限流、64 KB 请求体上限、模型白名单、固定超时；
