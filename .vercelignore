@@ -14,8 +14,6 @@ docs/v4/Dockerfile
 docs/v4/.dockerignore
 docs/v4/screenshots
 docs/v4/regression.test.cjs
-docs/v4/atlas.png
-docs/v4/products.png
 docs/v4/catalog.jpg
 docs/v4/dashboard.jpg
 docs/v4/workbench.jpg
