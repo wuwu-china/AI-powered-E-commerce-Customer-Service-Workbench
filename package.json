@@ -1,0 +1,13 @@
+{
+  "name": "gewai-ai-customer-service",
+  "version": "4.0.0",
+  "private": true,
+  "description": "AI-first customer service workbench for fashion e-commerce with risk-tiered autonomy, deterministic rule engine and DeepSeek guardrails.",
+  "scripts": {
+    "build": "node scripts/vercel-build.cjs",
+    "test": "node docs/v4/regression.test.cjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

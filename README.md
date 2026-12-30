@@ -148,12 +148,24 @@ API Key 读取顺序：
 ### 构建与回归测试
 
 ```bash
-cd docs/v4
-node build.cjs
-node regression.test.cjs
+npm run build      # 重新生成 docs/格外快时尚客服-v4.html 与 dist/index.html
+npm test           # 运行 43 项回归测试
 ```
 
 当前自动化测试 **43 项全部通过**，覆盖数据一致性、全模块渲染、换货锁库与释放、验收、退款、价保、规则自动办理、AI 基线冻结、DeepSeek 事实注入与预检、实时自动回复、AI 首轮分流、全部会话展示一致性审计、部署产物与生产代理冒烟等。
+
+### 方式三：Vercel 部署（无 Key 也可展示）
+
+仓库内置 `vercel.json`、`scripts/vercel-build.cjs` 与 `api/health.js`、`api/chat.js`：
+
+```bash
+npm run build
+npx vercel --prod
+```
+
+- 不配置环境变量时，页面展示冻结基线、规则模板与完整的本地业务闭环，`/api/health` 返回 `configured:false`，不会产生任何模型调用费用；
+- 如需启用云端真实 DeepSeek，只需在 Vercel 项目的 Environment Variables 中配置 `DEEPSEEK_API_KEY`（可选 `DEEPSEEK_MODEL`、`RATE_LIMIT_PER_MIN`），Key 不进入 GitHub 仓库；
+- 生产函数自带同源校验、每 IP 限流、请求体上限、模型白名单与 30 秒超时保护。
 
 ---
 
@@ -179,9 +191,10 @@ node regression.test.cjs
 
 ## 云端部署
 
-完整步骤见 [docs/v4/DEPLOY.md](docs/v4/DEPLOY.md)。核心形态：
+完整步骤见 [docs/v4/DEPLOY.md](docs/v4/DEPLOY.md)。支持两种部署方式：
 
-- 单容器同时提供静态页与同源 DeepSeek 代理（`/`、`/api/chat`、`/api/health`）；
+- **Vercel**：使用仓库根目录 `vercel.json` 自动构建 `dist/index.html`，`api/health.js` 与 `api/chat.js` 提供同源健康检查和 DeepSeek 代理；不配置 Key 时自动展示冻结基线与规则兜底，配置 Vercel 环境变量 `DEEPSEEK_API_KEY` 后即可启用真实模型；
+- **Docker 单容器**：同时提供静态页与同源 DeepSeek 代理（`/`、`/api/chat`、`/api/health`）；
 - 仅需上传 `Dockerfile`、`.dockerignore`、`deepseek-proxy.cjs`、单文件 HTML 四个文件；
 - 生产模式 `NODE_ENV=production`：仅同源访问、每 IP 限流、64 KB 请求体上限、模型白名单、固定超时；
 - API Key 只从服务器环境变量 `DEEPSEEK_API_KEY` 读取，不进入镜像或网页；
@@ -202,6 +215,9 @@ curl -fsS http://127.0.0.1:8106/api/health
 ```text
 .
 ├── README.md                          # GitHub 首页介绍与演示流程
+├── vercel.json / package.json         # Vercel 构建与部署配置
+├── api/health.js / api/chat.js        # Vercel 同源健康检查与 DeepSeek 代理（Key 仅读环境变量）
+├── scripts/vercel-build.cjs           # 生成 Vercel 静态产物 dist/index.html
 ├── docs/
 │   ├── 格外快时尚客服-v4.html          # 构建后的单文件演示产物（约 6.8 MB）
 │   ├── v4/                            # 当前主项目源码、文档与部署文件
